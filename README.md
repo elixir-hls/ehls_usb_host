@@ -121,7 +121,7 @@ driver calls it once per transfer; on the board it is C inside the driver's C. `
 Elixir (test/support/), given as `hw`.
 
 The CPU writes the packet buffers in whole 32-bit words: a write with only some
-byte enables set writes the whole word (elixir-hls memories). `EHLS.Memory`'s `put_elem` reads the word and writes it back with one element changed.
+byte enables set writes the whole word (elixir-hls memories). `EHLS.Memory.write/3` reads the word and writes it back with the other elements as they were.
 
 ## The soft PHY (no PHY chip)
 
