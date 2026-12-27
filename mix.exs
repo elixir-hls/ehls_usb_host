@@ -4,7 +4,7 @@ defmodule EHLSUSBHost.MixProject do
   def project do
     [
       app: :ehls_usb_host,
-      version: "0.5.0-dev",
+      version: "0.5.0",
       elixir: "~> 1.18",
       elixirc_paths: if(Mix.env() == :test, do: ["lib", "test/support"], else: ["lib"]),
       deps: deps(),

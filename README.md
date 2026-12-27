@@ -8,7 +8,7 @@ stream never passes through the CPU.
 In the application's mix.exs, beside its target:
 
 ```elixir
-{:ehls_usb_host, "~> 0.3"}
+{:ehls_usb_host, "~> 0.5"}
 ```
 
 ```elixir
