@@ -26,12 +26,13 @@ defmodule EHLS.USBHost.BulkIn do
   #      m_ready}
   # s = {raddr, rq, wbank, full, blen0, blen1, inflight, en_d, hold, rbank, ridx, rd_pend, m_valid, m_data,
   #      pkts, naks, errs, dups, toggle, bank}
-  defhls step(i :: {u1, u1, u1, u7, u4, u16, u1, u1, u8, u6, u10, u1, u9, u8, u1},
-              s :: {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1,
-                    tuple(u8, 1024)}) ::
+  @spec step(
+          {u1, u1, u1, u7, u4, u16, u1, u1, u8, u6, u10, u1, u9, u8, u1},
+          {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}
+        ) ::
           {{u1, u1, u8, u32, u32, u16, u16, u1},
-           {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1,
-            tuple(u8, 1024)}} do
+           {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}}
+  def step(i, s) do
     {rst, en, init_toggle, _addr, _endp, nak_gap, xgo, xdone, xpid, xflags, xlen, rx_we, rx_waddr, rx_wbyte,
      m_ready} = i
 
@@ -112,13 +113,13 @@ defmodule EHLS.USBHost.BulkIn do
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the engine's byte to the source usb_bulk_in, and when it offers one
-  defhls iq_byte({_xreq, _valid, data, _pkts, _naks, _errs, _dups, _toggle} ::
-                   {u1, u1, u8, u32, u32, u16, u16, u1}) :: u8,
-         do: data
+  @spec iq_byte({u1, u1, u8, u32, u32, u16, u16, u1}) :: u8
+  def iq_byte({_xreq, _valid, data, _pkts, _naks, _errs, _dups, _toggle}),
+    do: data
 
-  defhls iq_valid({_xreq, valid, _data, _pkts, _naks, _errs, _dups, _toggle} ::
-                    {u1, u1, u8, u32, u32, u16, u16, u1}) :: u1,
-         do: valid
+  @spec iq_valid({u1, u1, u8, u32, u32, u16, u16, u1}) :: u1
+  def iq_valid({_xreq, valid, _data, _pkts, _naks, _errs, _dups, _toggle}),
+    do: valid
 
   definstance bulk_in, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)

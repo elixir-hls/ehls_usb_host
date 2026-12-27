@@ -42,11 +42,9 @@ defmodule EHLS.USBHost.SoftFront do
 
   # ---- squelch and hold ----
   # state {cmp_r, cmp_r2, samples_d, samples_d2, drv_sh, hold, sq_sh}
-  defhls squelch(
-           {samples, cdp, cdn, w_oe} :: {u16, u16, u16, u1},
-           {cmp_r, cmp_r2, d1, d2, drv_sh, hold, sq_sh} :: {u1, u1, u16, u16, u14, u1, u24}
-         ) ::
-           {{u16, u1, u1, u1}, {u1, u1, u16, u16, u14, u1, u24}} do
+  @spec squelch({u16, u16, u16, u1}, {u1, u1, u16, u16, u14, u1, u24}) ::
+          {{u16, u1, u1, u1}, {u1, u1, u16, u16, u14, u1, u24}}
+  def squelch({samples, cdp, cdn, w_oe}, {cmp_r, cmp_r2, d1, d2, drv_sh, hold, sq_sh}) do
     # squelched: no comparator level in the last two words, or our own transmission
     sq = if (cmp_r == 0 and cmp_r2 == 0) or drv_sh != 0 or w_oe == 1, do: 1, else: 0
 
@@ -68,16 +66,19 @@ defmodule EHLS.USBHost.SoftFront do
 
   # ---- the CDR ----
   # the transitions in a word per sample class (sample index mod 4), the word's first against the last one before
-  defhls transitions(samples :: u16, prev_last :: u1) :: {u3, u3, u3, u3} do
+  @spec transitions(u16, u1) :: {u3, u3, u3, u3}
+  def transitions(samples, prev_last) do
     tr = bxor(samples, (samples <<< 1 ||| prev_last) &&& 0xFFFF)
     {class_count(tr, 0), class_count(tr, 1), class_count(tr, 2), class_count(tr, 3)}
   end
 
-  defhls class_count(tr :: u16, c :: u2) :: u3 do
+  @spec class_count(u16, u2) :: u3
+  def class_count(tr, c) do
     (tr >>> c &&& 1) + (tr >>> (c + 4) &&& 1) + (tr >>> (c + 8) &&& 1) + (tr >>> (c + 12) &&& 1)
   end
 
-  defhls at4({a, b, c, d} :: {u6, u6, u6, u6}, i :: u2) :: u6 do
+  @spec at4({u6, u6, u6, u6}, u2) :: u6
+  def at4({a, b, c, d}, i) do
     case i do
       0 -> a
       1 -> b
@@ -89,12 +90,12 @@ defmodule EHLS.USBHost.SoftFront do
   # acquisition: transitions per class summed over the start of a burst (cleared while squelched, stopped once a
   # class reaches 24), the cost of data sample d the transitions next to it (classes d and d + 1), the best the
   # cheapest; `seen`: a class with 4 transitions or more
-  defhls acquire(
-           {rst, sq_r, reacq_r, {n0, n1, n2, n3}} :: {u1, u1, u1, {u3, u3, u3, u3}},
-           {{s0, s1, s2, s3}, {c0, c1, c2, c3}, _best, _best_ok, win0, _win} ::
-             {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}
-         ) ::
-           {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1} do
+  @spec acquire({u1, u1, u1, {u3, u3, u3, u3}}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}) ::
+          {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}
+  def acquire(
+        {rst, sq_r, reacq_r, {n0, n1, n2, n3}},
+        {{s0, s1, s2, s3}, {c0, c1, c2, c3}, _best, _best_ok, win0, _win}
+      ) do
     full = s0 >= 24 or s1 >= 24 or s2 >= 24 or s3 >= 24
 
     sums =
@@ -115,10 +116,8 @@ defmodule EHLS.USBHost.SoftFront do
 
   # tracking: the data sample d (dsel) moves by one when the transitions just before it (class d) or just after it
   # (class d + 1) outweigh the others by 4; pstep: 0 none, 1 later, 2 earlier, 3 a jump to the acquired one
-  defhls track(
-           {rst, win, best, best_ok, sq_r, cnt} :: {u1, u1, u2, u1, u1, {u3, u3, u3, u3}},
-           {dsel, score} :: {u2, s8}
-         ) :: {u2, s8, u2} do
+  @spec track({u1, u1, u2, u1, u1, {u3, u3, u3, u3}}, {u2, s8}) :: {u2, s8, u2}
+  def track({rst, win, best, best_ok, sq_r, cnt}, {dsel, score}) do
     cond do
       rst == 1 ->
         {0, 0, 0}
@@ -142,7 +141,8 @@ defmodule EHLS.USBHost.SoftFront do
 
   # the bits of a delayed word: every 4th sample from the pointer posu (sx[p] = sample p - 1, sx[0] the previous
   # word's last), 5 bits from posu 0, 4 from 1..4, 3 from 5
-  defhls pick(sx :: u17, posu :: u3) :: {u5, u4} do
+  @spec pick(u17, u3) :: {u5, u4}
+  def pick(sx, posu) do
     case posu do
       0 -> {every4(sx, 0) ||| (sx >>> 16 &&& 1) <<< 4, 5}
       p when p <= 4 -> {every4(sx, p), 4}
@@ -151,14 +151,16 @@ defmodule EHLS.USBHost.SoftFront do
   end
 
   # samples p, p + 4, p + 8, p + 12 of sx as 4 bits
-  defhls every4(sx :: u17, p :: u3) :: u4 do
+  @spec every4(u17, u3) :: u4
+  def every4(sx, p) do
     (sx >>> p &&& 1) ||| (sx >>> (p + 4) &&& 1) <<< 1 ||| (sx >>> (p + 8) &&& 1) <<< 2 |||
       (sx >>> (p + 12) &&& 1) <<< 3
   end
 
   # the pointer for the next word: posu + 4 * nbits - 16, then the tracking's step; a jump to class d takes the
   # pointer form nearest the natural continuation (classes 0 and 3 have two)
-  defhls next_posu({rst, pstep, dsel} :: {u1, u2, u2}, posu :: u3) :: u3 do
+  @spec next_posu({u1, u2, u2}, u3) :: u3
+  def next_posu({rst, pstep, dsel}, posu) do
     natural =
       case posu do
         0 -> 4
@@ -179,17 +181,18 @@ defmodule EHLS.USBHost.SoftFront do
 
   # input {rst, samples_m, sq, reacq}; output {bits, nbits}
   # state {{prev_last, cnt, sq_r, reacq_r}, acquisition, {dsel, score, pstep}, {delay, posu, prev_tail, bits, nbits}}
-  defhls cdr(
-           {rst, samples, sq, reacq} :: {u1, u16, u1, u1},
-           {{prev_last, cnt, sq_r, reacq_r}, acq, {dsel, score, pstep},
-            {delay, posu, prev_tail, bits, nbits}} ::
-             {{u1, {u3, u3, u3, u3}, u1, u1},
-              {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}, {u2, s8, u2},
-              {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}
-         ) ::
-           {{u5, u4},
-            {{u1, {u3, u3, u3, u3}, u1, u1}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1},
-             {u2, s8, u2}, {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}} do
+  @spec cdr(
+          {u1, u16, u1, u1},
+          {{u1, {u3, u3, u3, u3}, u1, u1}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}, {u2, s8, u2},
+           {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}
+        ) ::
+          {{u5, u4},
+           {{u1, {u3, u3, u3, u3}, u1, u1}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}, {u2, s8, u2},
+            {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}}
+  def cdr(
+        {rst, samples, sq, reacq},
+        {{prev_last, cnt, sq_r, reacq_r}, acq, {dsel, score, pstep}, {delay, posu, prev_tail, bits, nbits}}
+      ) do
     {_sums, _cost, best, best_ok, _win0, win} = acq
     {d0, d1, d2, d3, d4, d5, d6, d7, d8} = delay
     {bits1, nbits1} = pick(d8 <<< 1 ||| prev_tail, posu)
@@ -204,11 +207,8 @@ defmodule EHLS.USBHost.SoftFront do
 
   # ---- the activity window and the gearbox ----
   # input {rst, samples_m, sq_long, bits, nbits}; output {act, valid, word}; state {act, acc, count, valid, word}
-  defhls gearbox(
-           {rst, samples, sq_long, bits, nbits} :: {u1, u16, u1, u5, u4},
-           {act, acc, count, valid, word} :: {u1, u16, u5, u1, u8}
-         ) ::
-           {{u1, u1, u8}, {u1, u16, u5, u1, u8}} do
+  @spec gearbox({u1, u16, u1, u5, u4}, {u1, u16, u5, u1, u8}) :: {{u1, u1, u8}, {u1, u16, u5, u1, u8}}
+  def gearbox({rst, samples, sq_long, bits, nbits}, {act, acc, count, valid, word}) do
     act1 =
       cond do
         rst == 1 -> 0
@@ -233,11 +233,9 @@ defmodule EHLS.USBHost.SoftFront do
   # ---- the FS / LS view ----
   # input {cdp, cdn, samples}; output {se0, dd}; state {low, votes, sum, dd}: SE0 of every 4th sample, its count,
   # six words of counts, their sum; the line's sample 0 delayed to line up with the vote
-  defhls se0_filter(
-           {cdp, cdn, samples} :: {u16, u16, u16},
-           {low, {v0, v1, v2, v3, v4, v5}, sum, dd} :: {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}
-         ) ::
-           {{u1, u1}, {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}} do
+  @spec se0_filter({u16, u16, u16}, {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}) ::
+          {{u1, u1}, {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}}
+  def se0_filter({cdp, cdn, samples}, {low, {v0, v1, v2, v3, v4, v5}, sum, dd}) do
     se0 = bxor(cdp ||| cdn, 0xFFFF)
     low1 = (se0 &&& 1) ||| (se0 >>> 3 &&& 2) ||| (se0 >>> 6 &&& 4) ||| (se0 >>> 9 &&& 8)
     count = (low &&& 1) + (low >>> 1 &&& 1) + (low >>> 2 &&& 1) + (low >>> 3)
@@ -248,7 +246,8 @@ defmodule EHLS.USBHost.SoftFront do
   end
 
   # ---- the receive word buffer, pclk -> clk60 ----
-  defhls mem_at({m0, m1, m2, m3} :: {u8, u8, u8, u8}, i :: u3) :: u8 do
+  @spec mem_at({u8, u8, u8, u8}, u3) :: u8
+  def mem_at({m0, m1, m2, m3}, i) do
     case i &&& 3 do
       0 -> m0
       1 -> m1
@@ -257,7 +256,8 @@ defmodule EHLS.USBHost.SoftFront do
     end
   end
 
-  defhls mem_put({m0, m1, m2, m3} :: {u8, u8, u8, u8}, i :: u3, v :: u8) :: {u8, u8, u8, u8} do
+  @spec mem_put({u8, u8, u8, u8}, u3, u8) :: {u8, u8, u8, u8}
+  def mem_put({m0, m1, m2, m3}, i, v) do
     j = i &&& 3
 
     {if(j == 0, do: v, else: m0), if(j == 1, do: v, else: m1), if(j == 2, do: v, else: m2),
@@ -266,13 +266,12 @@ defmodule EHLS.USBHost.SoftFront do
 
   # input {rst, act, gb_valid, gb_word, ph, dd, se0, xcvrselect, termselect}; output {dd, dd_valid, dp, dn} (8 line
   # samples each, UsbPhy's view); state {mem, wp, rp, word, valid, act, dd, se0}
-  defhls word_buffer(
-           {rst, act, gb_valid, gb_word, ph, dd, se0, xcvr, termsel} ::
-             {u1, u1, u1, u8, u1, u1, u1, u2, u1},
-           {mem, wp, rp, l_word, l_valid, l_act, l_dd, l_se0} ::
-             {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}
-         ) ::
-           {{u8, u1, u8, u8}, {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}} do
+  @spec word_buffer({u1, u1, u1, u8, u1, u1, u1, u2, u1}, {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}) ::
+          {{u8, u1, u8, u8}, {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}}
+  def word_buffer(
+        {rst, act, gb_valid, gb_word, ph, dd, se0, xcvr, termsel},
+        {mem, wp, rp, l_word, l_valid, l_act, l_dd, l_se0}
+      ) do
     empty = wp == rp
     take = ph == 0 and not empty
 
@@ -315,12 +314,12 @@ defmodule EHLS.USBHost.SoftFront do
   # whole pclk after it changed: s takes it on the next edge (a clk60 edge) and w on the one after, as the
   # hand-written PHY's w took its clk60 register. What the crossing takes on a clk60 edge is never used: the two
   # dividers may leave reset up to 2.1 ns apart, too much for a hold on that edge.
-  defhls serializer(
-           {ph, x_dp, x_dn, x_oe} :: {u1, u8, u8, u1},
-           {{s_dp, s_dn, s_oe}, w_dp, w_dn, w_oe, last_bit, oe_sh, se0_sh, dx_oen, se0_drv} ::
-             {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}
-         ) ::
-           {{u4, u1, u1, u1}, {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}} do
+  @spec serializer({u1, u8, u8, u1}, {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}) ::
+          {{u4, u1, u1, u1}, {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}}
+  def serializer(
+        {ph, x_dp, x_dn, x_oe},
+        {{s_dp, s_dn, s_oe}, w_dp, w_dn, w_oe, last_bit, oe_sh, se0_sh, dx_oen, se0_drv}
+      ) do
     {tx_dp, tx_dn} = if ph == 1, do: {w_dp &&& 15, w_dn &&& 15}, else: {w_dp >>> 4, w_dn >>> 4}
 
     ser_bits =

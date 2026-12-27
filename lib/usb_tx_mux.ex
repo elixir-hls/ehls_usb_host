@@ -12,10 +12,12 @@ defmodule EHLS.USBHost.TxMux do
 
   @none 3
 
-  defhls bit(word :: u3, i :: u2) :: u1, do: (word >>> i) &&& 1
+  @spec bit(u3, u2) :: u1
+  def bit(word, i), do: (word >>> i) &&& 1
 
   # `b` on line `i` of three (`b <<< i`; <<< takes constant amounts)
-  defhls line(b :: u1, i :: u2) :: u3 do
+  @spec line(u1, u2) :: u3
+  def line(b, i) do
     cond do
       i == 0 -> b
       i == 1 -> b <<< 1
@@ -24,8 +26,8 @@ defmodule EHLS.USBHost.TxMux do
     end
   end
 
-  defhls mux({s_valid, s_data, s_last, tx_ack, tx_done, tx_abort} :: {u3, u24, u3, u1, u1, u1},
-             owner :: u2) :: {{u1, u8, u1, u3, u3, u3}, u2} do
+  @spec mux({u3, u24, u3, u1, u1, u1}, u2) :: {{u1, u8, u1, u3, u3, u3}, u2}
+  def mux({s_valid, s_data, s_last, tx_ack, tx_done, tx_abort}, owner) do
     pick =
       cond do
         bit(s_valid, 0) == 1 -> 0
@@ -58,8 +60,10 @@ defmodule EHLS.USBHost.TxMux do
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the three sources (chirp, SOF, transactions) side by side on the mux's ports
-  defhls pack1({c, f, x} :: {u1, u1, u1}) :: u3, do: c ||| (f <<< 1) ||| (x <<< 2)
-  defhls pack8({c, f, x} :: {u8, u8, u8}) :: u24, do: c ||| (f <<< 8) ||| (x <<< 16)
+  @spec pack1({u1, u1, u1}) :: u3
+  def pack1({c, f, x}), do: c ||| (f <<< 1) ||| (x <<< 2)
+  @spec pack8({u8, u8, u8}) :: u24
+  def pack8({c, f, x}), do: c ||| (f <<< 8) ||| (x <<< 16)
 
   definstance tx_mux, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)

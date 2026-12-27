@@ -63,14 +63,16 @@ defmodule EHLS.USBHost.Xact do
   # ---- CRCs ----
 
   # one bit of the CRC5 shift register (x^5 + x^2 + 1)
-  defhls crc5_bit(c :: u5, d :: u1) :: u5 do
+  @spec crc5_bit(u5, u1) :: u5
+  def crc5_bit(c, d) do
     fb = bxor((c >>> 4) &&& 1, d)
     shifted = (c <<< 1) &&& 0x1F
     if fb == 1, do: bxor(shifted, 0x05), else: shifted
   end
 
   # the CRC register as sent: bit-reversed and inverted
-  defhls crc5_out(c :: u5) :: u5 do
+  @spec crc5_out(u5) :: u5
+  def crc5_out(c) do
     reversed =
       ((c &&& 1) <<< 4) ||| (((c >>> 1) &&& 1) <<< 3) ||| (((c >>> 2) &&& 1) <<< 2) |||
         (((c >>> 3) &&& 1) <<< 1) ||| ((c >>> 4) &&& 1)
@@ -79,7 +81,8 @@ defmodule EHLS.USBHost.Xact do
   end
 
   # CRC5 of the 11 token bits, LSB first, from seed c
-  defhls crc5_11(c :: u5, d :: u11) :: u5 do
+  @spec crc5_11(u5, u11) :: u5
+  def crc5_11(c, d) do
     c = crc5_bit(c, d &&& 1)
     c = crc5_bit(c, (d >>> 1) &&& 1)
     c = crc5_bit(c, (d >>> 2) &&& 1)
@@ -94,7 +97,8 @@ defmodule EHLS.USBHost.Xact do
   end
 
   # CRC5 of the 19 SPLIT token bits: the low 11, then the high 8
-  defhls crc5_19(d :: u19) :: u5 do
+  @spec crc5_19(u19) :: u5
+  def crc5_19(d) do
     c = crc5_11(0x1F, d &&& 0x7FF)
     c = crc5_bit(c, (d >>> 11) &&& 1)
     c = crc5_bit(c, (d >>> 12) &&& 1)
@@ -106,12 +110,14 @@ defmodule EHLS.USBHost.Xact do
     crc5_out(crc5_bit(c, (d >>> 18) &&& 1))
   end
 
-  defhls crc16_bit(r :: u16) :: u16 do
+  @spec crc16_bit(u16) :: u16
+  def crc16_bit(r) do
     if (r &&& 1) == 1, do: bxor(r >>> 1, 0xA001), else: r >>> 1
   end
 
   # the CRC16 register after one more byte
-  defhls crc16_byte(c :: u16, b :: u8) :: u16 do
+  @spec crc16_byte(u16, u8) :: u16
+  def crc16_byte(c, b) do
     r = bxor(c, b)
     r = crc16_bit(r)
     r = crc16_bit(r)
@@ -124,12 +130,14 @@ defmodule EHLS.USBHost.Xact do
   end
 
   # the SPLIT token's 19 field bits {et, e, s, port, sc, hub} from the split fields
-  defhls split_bits(sp :: u23) :: u19 do
+  @spec split_bits(u23) :: u19
+  def split_bits(sp) do
     (((sp >>> 18) &&& 0xF) <<< 15) ||| (((sp >>> 11) &&& 0x7F) <<< 8) ||| (((sp >>> 1) &&& 1) <<< 7) |||
       ((sp >>> 4) &&& 0x7F)
   end
 
-  defhls token_pid(k :: u2) :: u8 do
+  @spec token_pid(u2) :: u8
+  def token_pid(k) do
     cond do
       k == 0 -> 0x2D
       k == 1 -> 0xE1
@@ -144,14 +152,15 @@ defmodule EHLS.USBHost.Xact do
   # t = {st, k, a, e, d1, n, sp}: the transaction; x = {tidx, didx, crc, sent_last}: what is sent
   # r = {tmo, rx_seen, rx_n, rx_crc}: what is received; o = {buf_rx_we, buf_rx_waddr, buf_rx_wbyte, done,
   # pid, rx_len, flags, count}: the registered outputs
-  defhls xact({rst, cmd, sof_en, uf_timer, tx, rx, rbyte} ::
-                {u1, {u1, u2, u7, u4, u1, u10, u23}, u1, u16, {u1, u1, u1}, {u1, u1, u8, u1, u1}, u8},
-              {t, x, r, o} ::
-                {{u3, u2, u7, u4, u1, u10, u23}, {u2, u10, u16, u1}, {u12, u1, u11, u16},
-                 {u1, u9, u8, u1, u8, u10, u6, u16}}) ::
+  @spec xact(
+          {u1, {u1, u2, u7, u4, u1, u10, u23}, u1, u16, {u1, u1, u1}, {u1, u1, u8, u1, u1}, u8},
+          {{u3, u2, u7, u4, u1, u10, u23}, {u2, u10, u16, u1}, {u12, u1, u11, u16},
+           {u1, u9, u8, u1, u8, u10, u6, u16}}
+        ) ::
           {{u1, u8, u1, u9, u1, u1, u9, u8, u1, u8, u10, u6, u16},
            {{u3, u2, u7, u4, u1, u10, u23}, {u2, u10, u16, u1}, {u12, u1, u11, u16},
-            {u1, u9, u8, u1, u8, u10, u6, u16}}} do
+            {u1, u9, u8, u1, u8, u10, u6, u16}}}
+  def xact({rst, cmd, sof_en, uf_timer, tx, rx, rbyte}, {t, x, r, o}) do
     {start, kind, addr, endp, data1, len, split} = cmd
     {tx_ack, tx_done, tx_abort} = tx
     {rx_active, rx_valid, rx_data, rx_end, rx_err} = rx
@@ -370,7 +379,8 @@ defmodule EHLS.USBHost.Xact do
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the transactions' line of the mux's answers
-  defhls line2(w :: u3) :: u1, do: (w >>> 2) &&& 1
+  @spec line2(u3) :: u1
+  def line2(w), do: (w >>> 2) &&& 1
 
   definstance xact, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)

@@ -58,8 +58,8 @@ defmodule EHLS.USBHost.Ctrl do
   @st_eproto 4
 
   # the transaction of the stage (1 SETUP, 2 data, 3 status, 4 PING), a complete-split when sc
-  defhls xact_of({stage, dir, addr, len, done_n, toggle, sc, mps, hub, port, ls} ::
-                   {u3, u1, u7, u16, u16, u1, u1, u7, u7, u7, u1}) :: {u2, u7, u1, u10, u9, u23} do
+  @spec xact_of({u3, u1, u7, u16, u16, u1, u1, u7, u7, u7, u1}) :: {u2, u7, u1, u10, u9, u23}
+  def xact_of({stage, dir, addr, len, done_n, toggle, sc, mps, hub, port, ls}) do
     left = len - done_n
     n = if left < mps, do: left, else: mps
 
@@ -73,19 +73,23 @@ defmodule EHLS.USBHost.Ctrl do
 
     xl2 = if sc == 1, do: 0, else: xl
     split = if hub == 0, do: 0, else: 1 ||| (sc <<< 1) ||| (hub <<< 4) ||| (port <<< 11) ||| (ls <<< 18)
-    {kind, addr, data1, xl2, off &&& 0x1FF, split}
+    {kind, addr, data1, xl2 &&& 0x3FF, off &&& 0x1FF, split}
   end
 
   # state: {stage, dir, addr, len, done_n, toggle, deadline, errs, tries, sphase, cs_left, naks, errors, last_pid,
   # last_flags}; stage 0 idle; sphase 0 a start-split (or no split) asked, 1 a complete-split asked, 2 one waiting
   # for the next microframe
-  defhls ctrl_step({{ev, rdir, raddr, rlen, pid, flags, rx_len}, {mps0, hub, port, ls}} ::
-                     {{u2, u1, u7, u16, u8, u6, u10}, {u7, u7, u7, u1}},
-                   {stage, dir, addr, len, done_n, toggle, deadline, errs, tries, sphase, cs_left, naks, errors,
-                    last_pid, last_flags} ::
-                     {u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}) ::
-           {{u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}},
-            {u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}} do
+  @spec ctrl_step(
+          {{u2, u1, u7, u16, u8, u6, u10}, {u7, u7, u7, u1}},
+          {u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}
+        ) ::
+          {{u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}},
+           {u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}}
+  def ctrl_step(
+        {{ev, rdir, raddr, rlen, pid, flags, rx_len}, {mps0, hub, port, ls}},
+        {stage, dir, addr, len, done_n, toggle, deadline, errs, tries, sphase, cs_left, naks, errors, last_pid,
+         last_flags}
+      ) do
     mps = if mps0 == 0, do: 64, else: mps0
     split = if hub == 0, do: 0, else: 1
 
@@ -239,23 +243,28 @@ defmodule EHLS.USBHost.Ctrl do
   # state: {ctrl_step's, route {mps0, hub, port, ls}, request {dir, addr, len}, phase, last uframe, deadline, samples
   # not done}; phase 0 idle, 1 asked, 2 a transaction out, 3 waiting for a microframe, 4 over
 
-  defhls req_event({dir, addr, len, mps0, hub, port, ls} :: {u1, u7, u16, u7, u7, u7, u1}) ::
-           {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}},
-         do: {0, {dir, addr, len, mps0, hub, port, ls}, {0, 0, 0}}
+  @spec req_event({u1, u7, u16, u7, u7, u7, u1}) :: {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}}
+  def req_event({dir, addr, len, mps0, hub, port, ls}),
+    do: {0, {dir, addr, len, mps0, hub, port, ls}, {0, 0, 0}}
 
   # the status and the microframe count read first, the time after them (as run/5 looked at the clock after a read)
-  defhls sample_event({stat, uf, now} :: {u32, u32, u32}) :: {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}},
+  @spec sample_event({u32, u32, u32}) :: {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}}
+  def sample_event({stat, uf, now}),
     do: {1, {0, 0, 0, 0, 0, 0, 0}, {now, stat, uf}}
 
-  defhls xfer_loop({kind, {rdir, raddr, rlen, rmps0, rhub, rport, rls}, {now, stat, uf}} ::
-                     {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}},
-                   {{c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14}, {mps0, hub, port, ls},
-                    {dir, addr, len}, phase, last, deadline, reads} ::
-                     {{u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}, {u7, u7, u7, u1},
-                      {u1, u7, u16}, u3, u32, u32, u5}) ::
-           {{u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}},
-            {{u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}, {u7, u7, u7, u1},
-             {u1, u7, u16}, u3, u32, u32, u5}} do
+  @spec xfer_loop(
+          {u1, {u1, u7, u16, u7, u7, u7, u1}, {u32, u32, u32}},
+          {{u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}, {u7, u7, u7, u1}, {u1, u7, u16}, u3,
+           u32, u32, u5}
+        ) ::
+          {{u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}},
+           {{u3, u1, u7, u16, u16, u1, u12, u3, u2, u2, u10, u16, u8, u8, u6}, {u7, u7, u7, u1}, {u1, u7, u16}, u3,
+            u32, u32, u5}}
+  def xfer_loop(
+        {kind, {rdir, raddr, rlen, rmps0, rhub, rport, rls}, {now, stat, uf}},
+        {{c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14}, {mps0, hub, port, ls}, {dir, addr, len},
+         phase, last, deadline, reads}
+      ) do
     cst = {c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14}
     n0 = (uf - last) &&& 0xFFFFFFFF
     n = if n0 > 0xFFFF, do: 0xFFFF, else: n0
@@ -322,8 +331,8 @@ defmodule EHLS.USBHost.Ctrl do
   end
 
   # the transaction into xfer_split, xfer_off, xfer_cmd (kind[1:0], data1[2], addr[14:8], len[25:16]), in that order
-  defhls xact_regs({_act, {kind, addr, data1, len, off, split}, _reply} ::
-                     {u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}}) :: {u23, u9, u32},
+  @spec xact_regs({u2, {u2, u7, u1, u10, u9, u23}, {u3, u16, u2, u8, u6, u16, u8}}) :: {u23, u9, u32}
+  def xact_regs({_act, {kind, addr, data1, len, off, split}, _reply}),
     do: {split, off, kind ||| (data1 <<< 2) ||| (addr <<< 8) ||| (len <<< 16)}
 
   @loop_init {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0}, 0, 0, 0, 0}

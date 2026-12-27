@@ -39,7 +39,8 @@ defmodule EHLS.USBHost.UTMILink do
   @start 3
 
   # write / set / clear
-  defhls upd(cur :: u8, mode :: u2, d :: u8) :: u8 do
+  @spec upd(u8, u2, u8) :: u8
+  def upd(cur, mode, d) do
     cond do
       mode == 0 -> d
       mode == 1 -> cur ||| d
@@ -50,9 +51,11 @@ defmodule EHLS.USBHost.UTMILink do
 
   # ---- registers ----
   # regs = {func_ctrl, iface_ctrl, otg_ctrl, scratch, rst_pulse, reg_wait, reg_done, reg_rdata}
-  defhls registers({rst, reg_req, reg_we, reg_addr, reg_wdata, linestate} :: {u1, u1, u1, u6, u8, u2},
-                   {func, iface, otg, scratch, pulse, wait, _done, rdata} :: {u8, u8, u8, u8, u4, u3, u1, u8}) ::
-          {u8, u8, u8, u8, u4, u3, u1, u8} do
+  @spec registers({u1, u1, u1, u6, u8, u2}, {u8, u8, u8, u8, u4, u3, u1, u8}) :: {u8, u8, u8, u8, u4, u3, u1, u8}
+  def registers(
+        {rst, reg_req, reg_we, reg_addr, reg_wdata, linestate},
+        {func, iface, otg, scratch, pulse, wait, _done, rdata}
+      ) do
     # (the Reset pulse counts down in reset too)
     pulse1 = if pulse != 0, do: pulse - 1, else: pulse
     low = reg_addr &&& 3
@@ -110,10 +113,11 @@ defmodule EHLS.USBHost.UTMILink do
 
   # ---- receive / RX CMD ----
   # rx = {rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, ls_rep, rxa_d}
-  defhls receive({rst, hs_quiet, data_in, rxactive, rxvalid, rxerror, linestate} :: {u1, u1, u8, u1, u1, u1, u2},
-                 {rxcmd, rx_active, rx_data, _valid, _end, rx_err, ls_rep, rxa_d} ::
-                   {u8, u1, u8, u1, u1, u1, u2, u1}) ::
-          {u8, u1, u8, u1, u1, u1, u2, u1} do
+  @spec receive({u1, u1, u8, u1, u1, u1, u2}, {u8, u1, u8, u1, u1, u1, u2, u1}) :: {u8, u1, u8, u1, u1, u1, u2, u1}
+  def receive(
+        {rst, hs_quiet, data_in, rxactive, rxvalid, rxerror, linestate},
+        {rxcmd, rx_active, rx_data, _valid, _end, rx_err, ls_rep, rxa_d}
+      ) do
     if rst == 1 do
       {0, 0, rx_data, 0, 0, 0, 0, rxactive}
     else
@@ -146,7 +150,8 @@ defmodule EHLS.USBHost.UTMILink do
   end
 
   # ---- transmit: an 8-entry FIFO of {last, byte} ----
-  defhls fifo_at({m0, m1, m2, m3, m4, m5, m6, m7} :: {u9, u9, u9, u9, u9, u9, u9, u9}, i :: u3) :: u9 do
+  @spec fifo_at({u9, u9, u9, u9, u9, u9, u9, u9}, u3) :: u9
+  def fifo_at({m0, m1, m2, m3, m4, m5, m6, m7}, i) do
     case i do
       0 -> m0
       1 -> m1
@@ -159,18 +164,17 @@ defmodule EHLS.USBHost.UTMILink do
     end
   end
 
-  defhls fifo_put({m0, m1, m2, m3, m4, m5, m6, m7} :: {u9, u9, u9, u9, u9, u9, u9, u9}, i :: u3, v :: u9) ::
-          {u9, u9, u9, u9, u9, u9, u9, u9} do
+  @spec fifo_put({u9, u9, u9, u9, u9, u9, u9, u9}, u3, u9) :: {u9, u9, u9, u9, u9, u9, u9, u9}
+  def fifo_put({m0, m1, m2, m3, m4, m5, m6, m7}, i, v) do
     {if(i == 0, do: v, else: m0), if(i == 1, do: v, else: m1), if(i == 2, do: v, else: m2),
      if(i == 3, do: v, else: m3), if(i == 4, do: v, else: m4), if(i == 5, do: v, else: m5),
      if(i == 6, do: v, else: m6), if(i == 7, do: v, else: m7)}
   end
 
   # tx = {wp, rp, cmd, in_pkt, have_last, u_on, gap, tx_done, pkts}; what the client gives is taken with tx_ack
-  defhls transmit({rst, ack, tx_data, tx_last, txready} :: {u1, u1, u8, u1, u1},
-                  {{wp, rp, cmd, in_pkt, have_last, u_on, gap, _done, pkts}, mem} ::
-                    {{u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}}) ::
-          {{u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}} do
+  @spec transmit({u1, u1, u8, u1, u1}, {{u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}}) ::
+          {{u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}}
+  def transmit({rst, ack, tx_data, tx_last, txready}, {{wp, rp, cmd, in_pkt, have_last, u_on, gap, _done, pkts}, mem}) do
     if rst == 1 do
       {{0, 0, 1, 0, 0, 0, 0, 0, pkts}, mem}
     else
@@ -222,15 +226,19 @@ defmodule EHLS.USBHost.UTMILink do
   #          {txready, data_in, rxactive, rxvalid, rxerror, linestate}}
   # output: {reg_done, reg_rdata, tx_ack, tx_done, tx_abort, rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err,
   #          dbg, data_out, txvalid, opmode, xcvrselect, termselect, phy_reset}
-  defhls link({rst, {reg_req, reg_we, reg_addr, reg_wdata}, {tx_valid, tx_data, tx_last},
-               {txready, data_in, rxactive, rxvalid, rxerror, linestate}} ::
-                {u1, {u1, u1, u6, u8}, {u1, u8, u1}, {u1, u8, u1, u1, u1, u2}},
-              {regs, rx, tx, mem} ::
-                {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1},
-                 {u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}}) ::
+  @spec link(
+          {u1, {u1, u1, u6, u8}, {u1, u8, u1}, {u1, u8, u1, u1, u1, u2}},
+          {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1}, {u4, u4, u1, u1, u1, u1, u5, u1, u8},
+           {u9, u9, u9, u9, u9, u9, u9, u9}}
+        ) ::
           {{u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16, u8, u1, u2, u2, u1, u1},
-           {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1},
-            {u4, u4, u1, u1, u1, u1, u5, u1, u8}, {u9, u9, u9, u9, u9, u9, u9, u9}}} do
+           {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1}, {u4, u4, u1, u1, u1, u1, u5, u1, u8},
+            {u9, u9, u9, u9, u9, u9, u9, u9}}}
+  def link(
+        {rst, {reg_req, reg_we, reg_addr, reg_wdata}, {tx_valid, tx_data, tx_last},
+         {txready, data_in, rxactive, rxvalid, rxerror, linestate}},
+        {regs, rx, tx, mem}
+      ) do
     {func, _iface, _otg, _scratch, pulse, _wait, reg_done, reg_rdata} = regs
     {rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, _ls_rep, _rxa_d} = rx
     {wp, rp, cmd, in_pkt, have_last, u_on, gap, tx_done, pkts} = tx

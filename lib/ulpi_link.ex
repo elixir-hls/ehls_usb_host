@@ -48,13 +48,12 @@ defmodule EHLS.USBHost.ULPILink do
   # t = {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}
   # returns {t, {stp, reg_done, tx_done, tx_abort}, clear_pend, reg_rdata}
 
-  defhls idle(
-           {_st, _drive_en, _data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           {bus_free, pend, we, addr, tx_valid, tx_data, tx_last, rdata} ::
-             {u1, u1, u1, u6, u1, u8, u1, u8}
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec idle({u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u6, u1, u8, u1, u8}) ::
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def idle(
+        {_st, _drive_en, _data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2},
+        {bus_free, pend, we, addr, tx_valid, tx_data, tx_last, rdata}
+      ) do
     # NOOP while the link owns the bus
     {st, data_o, pkt_last, pkt_wait} =
       cond do
@@ -72,12 +71,9 @@ defmodule EHLS.USBHost.ULPILink do
     {{st, 1, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, {0, 0, 0, 0}, 0, rdata}
   end
 
-  defhls reg_cmd(
-           {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           {dir, nxt, we, wdata, rdata} :: {u1, u1, u1, u8, u8}
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec reg_cmd({u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u8, u8}) ::
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def reg_cmd({st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, {dir, nxt, we, wdata, rdata}) do
     cond do
       # the PHY took the bus: retry from idle
       dir == 1 ->
@@ -100,12 +96,9 @@ defmodule EHLS.USBHost.ULPILink do
     end
   end
 
-  defhls reg_data(
-           {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           {dir, nxt, rdata} :: {u1, u1, u8}
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec reg_data({u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u8}) ::
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def reg_data({st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, {dir, nxt, rdata}) do
     cond do
       dir == 1 ->
         {{@idle, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, {0, 0, 0, 0},
@@ -124,12 +117,9 @@ defmodule EHLS.USBHost.ULPILink do
   # A TXCMD the PHY never accepts (no NXT, no DIR) would hold the link here for good, every transaction and
   # SOF with it. After 255 clocks without NXT the packet is given up: STP, tx_abort (the transaction
   # reports an abort and its owner retries). Seen with a PHY knocked out by glitches on its RESET pin.
-  defhls pkt(
-           {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           {dir, nxt, tx_data, tx_last, rdata} :: {u1, u1, u8, u1, u8}
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec pkt({u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u8, u1, u8}) ::
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def pkt({st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, {dir, nxt, tx_data, tx_last, rdata}) do
     waited = if nxt == 1, do: 0, else: pkt_wait + 1
 
     cond do
@@ -161,12 +151,8 @@ defmodule EHLS.USBHost.ULPILink do
   #    token) goes out 15..24 clocks after STP of the first = the 88..192 bit-time inter-packet gap on the
   #    wire (USB 2.0 §7.1.18.2). @post_stp = 18 puts the TXCMD at 19 clocks, mid-window.
   # The gap is not cut short by DIR: an RX CMD in it just delays the start in idle.
-  defhls stp(
-           {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           rdata :: u8
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec stp({u3, u1, u8, u1, u8, u1, u5, u1}, u8) :: {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def stp({st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2}, rdata) do
     next = if wait_cnt == @post_stp - 1, do: @idle, else: st
 
     {{next, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt + 1, wr_nxt2}, {0, 0, 0, 0},
@@ -176,12 +162,12 @@ defmodule EHLS.USBHost.ULPILink do
   # A register read after its TXCMD: in the registered view, dir_q rising is the turnaround cycle (with
   # nxt_q a USB receive took the bus instead: the read was aborted and is retried later), the data comes in
   # the cycle after it.
-  defhls rd_wait(
-           {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} ::
-             {u3, u1, u8, u1, u8, u1, u5, u1},
-           {dir, dir_q, dir_qq, nxt_q, data_q, rdata} :: {u1, u1, u1, u1, u8, u8}
-         ) ::
-           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8} do
+  @spec rd_wait({u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1, u8, u8}) ::
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, u1, u8}
+  def rd_wait(
+        {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2},
+        {dir, dir_q, dir_qq, nxt_q, data_q, rdata}
+      ) do
     # never turned around: retry
     {st, wait_cnt} =
       if rd_turn == 0 and dir == 0 and dir_q == 0 do
@@ -217,12 +203,11 @@ defmodule EHLS.USBHost.ULPILink do
   # dir_q and dir_qq: the PHY drives a byte in this cycle, with nxt_q USB data, else an RX CMD. The byte a
   # register read returns is no RX CMD (rd_slot).
   # r = {rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, rx_active_d, rx_pkts}
-  defhls receive(
-           {rxcmd, rx_active, rx_data, _valid, _end, rx_err, rx_active_d, rx_pkts} ::
-             {u8, u1, u8, u1, u1, u1, u1, u7},
-           {dir_q, dir_qq, nxt_q, data_q, rd_slot} :: {u1, u1, u1, u8, u1}
-         ) ::
-           {u8, u1, u8, u1, u1, u1, u1, u7} do
+  @spec receive({u8, u1, u8, u1, u1, u1, u1, u7}, {u1, u1, u1, u8, u1}) :: {u8, u1, u8, u1, u1, u1, u1, u7}
+  def receive(
+        {rxcmd, rx_active, rx_data, _valid, _end, rx_err, rx_active_d, rx_pkts},
+        {dir_q, dir_qq, nxt_q, data_q, rd_slot}
+      ) do
     pkts = if rx_active == 1 and rx_active_d == 0, do: rx_pkts + 1, else: rx_pkts
     rx_error = (data_q >>> 4 &&& 3) == 3
     line_active = (data_q >>> 4 &&& 1) == 1
@@ -264,17 +249,18 @@ defmodule EHLS.USBHost.ULPILink do
   #            interrupted one is retried
   # output: {data_o, data_oe, stp, reg_done, reg_rdata, tx_ack, tx_done, tx_abort,
   #          rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, dbg}
-  defhls link(
-           {{dir, nxt, _data}, {data_q, dir_q, nxt_q, dir_qq},
-            {reg_req, reg_we, reg_addr, reg_wdata}, {tx_valid, tx_data, tx_last}, rst} ::
-             {{u1, u1, u8}, {u8, u1, u1, u1}, {u1, u1, u6, u8}, {u1, u8, u1}, u1},
-           {t, {stp, reg_done, tx_done, tx_abort}, {pend, we, addr, wdata, rdata}, r} ::
-             {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8},
-              {u8, u1, u8, u1, u1, u1, u1, u7}}
-         ) ::
-           {{u8, u1, u1, u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16},
-            {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8},
-             {u8, u1, u8, u1, u1, u1, u1, u7}}} do
+  @spec link(
+          {{u1, u1, u8}, {u8, u1, u1, u1}, {u1, u1, u6, u8}, {u1, u8, u1}, u1},
+          {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8}, {u8, u1, u8, u1, u1, u1, u1, u7}}
+        ) ::
+          {{u8, u1, u1, u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16},
+           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8},
+            {u8, u1, u8, u1, u1, u1, u1, u7}}}
+  def link(
+        {{dir, nxt, _data}, {data_q, dir_q, nxt_q, dir_qq}, {reg_req, reg_we, reg_addr, reg_wdata},
+         {tx_valid, tx_data, tx_last}, rst},
+        {t, {stp, reg_done, tx_done, tx_abort}, {pend, we, addr, wdata, rdata}, r}
+      ) do
     {st, drive_en, data_o, pkt_last, pkt_wait, rd_turn, wait_cnt, wr_nxt2} = t
     {rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, _rx_active_d, rx_pkts} = r
     # the link may start only when it owns the bus and no turnaround is pending
