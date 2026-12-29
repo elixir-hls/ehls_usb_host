@@ -32,7 +32,7 @@ defmodule EHLS.USBHost do
   Supported for now: what atomvm-fm-radio needs. In a pipeline only bulk IN (no blocks for bulk OUT, interrupt or
   isochronous transfers); from the CPU, control transfers and single transactions.
   """
-  @behaviour EHLS.Blocks
+  use EHLS.Blocks
 
   # signal -> LiteX connector pins (Dock: J4 / J5; the timing-critical ones in one bank, CLK = C11 GCLKT_13)
   @pins %{
@@ -131,19 +131,7 @@ defmodule EHLS.USBHost do
   }
 
   @impl true
-  def soc, do: :litex
-
-  @impl true
   def gateware, do: "usbh"
-
-  @impl true
-  def blocks, do: %{usb_bulk_in: {:source, 0}}
-
-  @impl true
-  def types, do: %{usb_bulk_in: {nil, :u8}}
-
-  @impl true
-  def peripherals, do: []
 
   # The PHY's circuits (its link) are chosen as the circuit modules are compiled: by the build's block options
   # (config :elixir_hls, block_options), as this module is compiled too. The options of `use EHLS` reach the
