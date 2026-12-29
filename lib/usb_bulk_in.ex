@@ -7,7 +7,7 @@ defmodule EHLS.USBHost.BulkIn do
   the expected toggle commits the packet (its bank goes to the reader, the toggle flips, the other bank takes
   the next packet), DATAx with the other toggle is a repeat (counted in `dups`), NAK is counted and asked
   again after `nak_gap` clocks, anything else is counted in `errs`. Payload bytes arrive on the RX write port
-  into one of two 512-byte banks, a `tuple(u8, 1024)` of the state placed in block RAM (`memory: [:bank]`).
+  into one of two 512-byte banks, a `tuple(u8, 1024)` of the state, which the compiler places in block RAM.
   A new IN is asked for only when the bank to fill is free. The reader sends the committed packets as a byte
   stream (valid/ready), one byte per two clocks: `rq` holds the word read at the reader's address `raddr`
   (`{rbank, ridx}`, a field of the state as a memory read is), as the registered read of the hand-written
@@ -132,7 +132,7 @@ defmodule EHLS.USBHost.BulkIn do
        input(:rx_waddr, clock: :ulpi), input(:rx_wbyte, clock: :ulpi), input(:iq_ready, clock: :ulpi)}
       |> to_clocked(:ulpi)
       |> transform({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Tuple.duplicate(0, 1024)},
-                   &step/2, output: :comb, reset: false, memory: [:bank])
+                   &step/2, output: :comb, reset: false)
 
     offer |> output([:bulk_req, :m_valid, :m_data, :bulk_pkts_u, :bulk_naks_u, :bulk_errs_u, :bulk_dups_u,
                      :bulk_toggle])

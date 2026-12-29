@@ -5,37 +5,25 @@ defmodule EHLS.USBHost.Bufs do
 
   Two memories of 512 bytes shared with the CPU (the package's `tx_buf` and `rx_buf`): TX, which the CPU writes in
   32-bit words and the engine reads a byte at a time, and RX, which the engine writes a byte at a time and the
-  CPU reads in words. The engine's side is one step on the ULPI clock, a domain without a reset (the memories
-  keep what they hold, as the hand-written ones): the byte of TX at `tx_raddr` comes out one clock later, read
-  at `tx_addr`, a field of the state as a memory read is; RX takes `rx_wbyte` at `rx_waddr` at the clock
-  `rx_we` is 1.
+  CPU reads in words. The engine's side is on the ULPI clock, in a domain without a reset (the memories
+  keep what they hold, as the hand-written ones): the byte of TX at `buf_tx_raddr` comes out one clock later; RX takes
+  `rx_wbyte` at `rx_waddr` at the clock `cpu_rx_we` is 1.
   """
   use EHLS, blocks: [EHLS.USBHost]
 
-  @spec step({u9, u1, u9, u8}, {u9, tuple(u8, 512), tuple(u8, 512)}) :: {u8, {u9, tuple(u8, 512), tuple(u8, 512)}}
-  def step({tx_raddr, rx_we, rx_waddr, rx_wbyte}, {tx_addr, tx, rx}) do
-    rx2 = if rx_we == 1, do: put_elem(rx, rx_waddr, rx_wbyte), else: rx
-    {elem(tx, tx_addr), {tx_raddr, tx, rx2}}
-  end
-
-  # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
-
-  # the CPU's transaction's offset (cpu_off) added to both addresses: where its OUT data starts in TX and where
+  # the CPU's transaction's offset (cpu_off) added to an address: where its OUT data starts in TX and where
   # its IN data goes in RX, modulo 512 (bulk IN's bytes go to its own banks, not to RX)
-  @spec at_offset({u9, u1, u9, u8, u9}) :: {u9, u1, u9, u8}
-  def at_offset({tx_raddr, rx_we, rx_waddr, rx_wbyte, off}),
-    do: {(tx_raddr + off) &&& 0x1FF, rx_we, (rx_waddr + off) &&& 0x1FF, rx_wbyte}
+  @spec at_offset({u9, u9}) :: u9
+  def at_offset({addr, off}), do: (addr + off) &&& 0x1FF
 
   definstance bufs, on: :fpga do
-    # (no reset: the memories and the read address keep what they hold, as the hand-written buffers)
     clock_domain(:ulpi_mem, clock: :ulpi_clk)
+    off = input(:cpu_off, clock: :ulpi_mem)
 
-    {input(:buf_tx_raddr, clock: :ulpi_mem), input(:cpu_rx_we, clock: :ulpi_mem), input(:rx_waddr, clock: :ulpi_mem),
-     input(:rx_wbyte, clock: :ulpi_mem), input(:cpu_off, clock: :ulpi_mem)}
-    |> to_clocked(:ulpi_mem)
-    |> at_offset()
-    |> transform({0, Tuple.duplicate(0, 512), Tuple.duplicate(0, 512)}, &step/2,
-         output: :comb, memory: [tx: :tx_buf, rx: :rx_buf])
-    |> output(:buf_tx_rbyte)
+    read_at = {input(:buf_tx_raddr, clock: :ulpi_mem), off} |> at_offset()
+    read(:tx_buf, read_at) |> output(:buf_tx_rbyte)
+
+    write_at = {input(:rx_waddr, clock: :ulpi_mem), off} |> at_offset()
+    write(:rx_buf, write_at, input(:rx_wbyte, clock: :ulpi_mem), when: input(:cpu_rx_we, clock: :ulpi_mem))
   end
 end
