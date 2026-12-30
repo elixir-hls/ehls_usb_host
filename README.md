@@ -80,7 +80,7 @@ be left unconnected (USB3300 modules pull it down); a RESET wire picking up a ne
 signal knocks the PHY out.
 
 These pins take J5-9 (E11, `j5:1`) and J5-5 (L5, `j5:3`), which
-[ehls_i2s](https://github.com/elixir-hls/ehls_i2s) uses by default; pins used
+[EHLS.I2S](https://github.com/elixir-hls/ehls_blocks/blob/main/docs/i2s.md) uses by default; pins used
 twice stop the build. With I2S on the free pins of J5, as the FM radio runs on the board:
 
 ```elixir

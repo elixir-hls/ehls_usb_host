@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-30)
 
 - **Renamed:** the package `atomvm_tang25k_usb_host` is `ehls_usb_host`. The modules keep their names. Needs elixir_hls 0.4.
 - The functions of circuits are `def` with a `@spec` (elixir-hls has no `defhls` any more).
