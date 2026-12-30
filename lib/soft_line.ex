@@ -36,17 +36,18 @@ defmodule EHLS.USBHost.SoftLine do
   @raw 3
   @drain 4
 
-  defhls(bit(x :: u8, i :: u3) :: u1, do: x >>> i &&& 1)
+  @spec bit(u8, u3) :: u1
+  def bit(x, i), do: x >>> i &&& 1
 
   # ---- receive: the line view ----
   # input {rst, tx_oe, xcvr, termsel, dp, dn, dd, dd_valid}; state {s_prev, ls_filt, phase, fe_j, fe_se0, fe_n,
   # fe_hs, linestate}: the bits for the decoder (fe_n of them, fe_j their levels, 1 = J) and LineState
-  defhls rx_line(
-           {rst, tx_oe, xcvr, termsel, dp, dn, dd, dd_valid} :: {u1, u1, u2, u1, u8, u8, u8, u1},
-           {s_prev, ls_filt, phase, fe_j, fe_se0, _fe_n, _fe_hs, linestate} ::
-             {u2, u2, u6, u8, u8, u4, u1, u2}
-         ) ::
-           {u2, u2, u6, u8, u8, u4, u1, u2} do
+  @spec rx_line({u1, u1, u2, u1, u8, u8, u8, u1}, {u2, u2, u6, u8, u8, u4, u1, u2}) ::
+          {u2, u2, u6, u8, u8, u4, u1, u2}
+  def rx_line(
+        {rst, tx_oe, xcvr, termsel, dp, dn, dd, dd_valid},
+        {s_prev, ls_filt, phase, fe_j, fe_se0, _fe_n, _fe_hs, linestate}
+      ) do
     hs = if xcvr == 0 and termsel == 0, do: 1, else: 0
     ls = xcvr == 2
     s_raw = (dn &&& 1) <<< 1 ||| (dp &&& 1)
@@ -83,11 +84,9 @@ defmodule EHLS.USBHost.SoftLine do
   # ---- receive: one line bit ----
   # st = {active, prev_j, ones, zero_run, bitcnt, sh, err_wait, blank, done, valid, error, data}; done: the packet
   # ended earlier in this word (its other bits are not looked at)
-  defhls rx_bit(
-           {j, se0, hs} :: {u1, u1, u1},
-           st :: {u1, u1, u3, u3, u3, u8, u1, u3, u1, u1, u1, u8}
-         ) ::
-           {u1, u1, u3, u3, u3, u8, u1, u3, u1, u1, u1, u8} do
+  @spec rx_bit({u1, u1, u1}, {u1, u1, u3, u3, u3, u8, u1, u3, u1, u1, u1, u8}) ::
+          {u1, u1, u3, u3, u3, u8, u1, u3, u1, u1, u1, u8}
+  def rx_bit({j, se0, hs}, st) do
     {active, prev_j, ones, zero_run, bitcnt, sh, err_wait, blank, done, valid, error, data} = st
     b = if j == prev_j, do: 1, else: 0
 
@@ -145,13 +144,12 @@ defmodule EHLS.USBHost.SoftLine do
   # ---- receive: a clock's bits, and the decoder's registers ----
   # input {rst, tx_oe, hs, fe_j, fe_se0, fe_n, fe_hs}; state {active, prev_j, ones, zero_run, bitcnt, sh, err_wait,
   # blank, stall, valid, error, data}
-  defhls rx_decode(
-           {rst, tx_oe, hs, fe_j, fe_se0, fe_n, fe_hs} :: {u1, u1, u1, u8, u8, u4, u1},
-           {active, prev_j, ones, zero_run, bitcnt, sh, err_wait, blank, stall, _valid, _error,
-            data} ::
-             {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8}
-         ) ::
-           {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8} do
+  @spec rx_decode({u1, u1, u1, u8, u8, u4, u1}, {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8}) ::
+          {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8}
+  def rx_decode(
+        {rst, tx_oe, hs, fe_j, fe_se0, fe_n, fe_hs},
+        {active, prev_j, ones, zero_run, bitcnt, sh, err_wait, blank, stall, _valid, _error, data}
+      ) do
     # HS: a whole word ignored while blanking, the NRZI reference kept
     st0 =
       if fe_n != 0 and blank != 0,
@@ -185,7 +183,8 @@ defmodule EHLS.USBHost.SoftLine do
 
   # ---- transmit: one byte as 8..10 NRZI line levels, a stuffed zero after six ones ----
   # one data bit into {levels (bit 0 first), their count, the last level, the ones since the last zero}
-  defhls tx_bit(d :: u1, {ev, en, lv, n} :: {u10, u4, u1, u3}) :: {u10, u4, u1, u3} do
+  @spec tx_bit(u1, {u10, u4, u1, u3}) :: {u10, u4, u1, u3}
+  def tx_bit(d, {ev, en, lv, n}) do
     flip = 1 - lv
 
     cond do
@@ -196,20 +195,20 @@ defmodule EHLS.USBHost.SoftLine do
     end
   end
 
-  defhls tx_byte(d :: u8, last :: u1, ones :: u3) :: {u10, u4, u1, u3} do
+  @spec tx_byte(u8, u1, u3) :: {u10, u4, u1, u3}
+  def tx_byte(d, last, ones) do
     Enum.reduce(0..7, {0, 0, last, ones}, fn i, acc -> tx_bit(bit(d, i), acc) end)
   end
 
   # input {rst, txvalid, data, xcvr, opmode, allowed}; state {v_r, d_r, state, bl, cnt, phase, last, ones, sync_idx,
   # eop_done, cur_lv, cur_se, oe, se_v, se_pos}: the byte taken from the link, the queued line levels (bl, cnt of
   # them, bit 0 next), the word on the line (cur_lv, cur_se: FS / LS SE0), the FS EOP's SE0 position in the queue
-  defhls transmitter(
-           {rst, txvalid, data, xcvr, opmode, allowed} :: {u1, u1, u8, u2, u2, u1},
-           {v_r, d_r, state, bl, cnt, phase, last, ones, sync_idx, eop_done, cur_lv, cur_se, oe,
-            se_v, se_pos} ::
-             {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}
-         ) ::
-           {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6} do
+  @spec transmitter({u1, u1, u8, u2, u2, u1}, {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}) ::
+          {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}
+  def transmitter(
+        {rst, txvalid, data, xcvr, opmode, allowed},
+        {v_r, d_r, state, bl, cnt, phase, last, ones, sync_idx, eop_done, cur_lv, cur_se, oe, se_v, se_pos}
+      ) do
     hs = xcvr == 0
     div = if xcvr == 2, do: 39, else: 4
     txready = (state == @data or state == @raw) and cnt <= if(hs, do: 15, else: 7)
@@ -312,18 +311,15 @@ defmodule EHLS.USBHost.SoftLine do
   # input {rst, {txvalid, data_out, opmode, xcvr, termsel}, {dp, dn, dd, dd_valid}}
   # output {txready, data_in, rxactive, rxvalid, rxerror, linestate, tx_dp, tx_dn, tx_oe, term_en}
   # state {gap, line, decoder, transmitter}
-  defhls phy(
-           {rst, {txvalid, data_out, opmode, xcvr, termsel}, {dp, dn, dd, dd_valid}} ::
-             {u1, {u1, u8, u2, u2, u1}, {u8, u8, u8, u1}},
-           {gap, line, rx, tx} ::
-             {u9, {u2, u2, u6, u8, u8, u4, u1, u2},
-              {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
-              {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}
-         ) ::
-           {{u1, u8, u1, u1, u1, u2, u8, u8, u1, u1},
-            {u9, {u2, u2, u6, u8, u8, u4, u1, u2},
-             {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
-             {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}} do
+  @spec phy(
+          {u1, {u1, u8, u2, u2, u1}, {u8, u8, u8, u1}},
+          {u9, {u2, u2, u6, u8, u8, u4, u1, u2}, {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
+           {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}
+        ) ::
+          {[{u1, u8, u1, u1, u1, u2, u8, u8, u1, u1}],
+           {u9, {u2, u2, u6, u8, u8, u4, u1, u2}, {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
+            {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}}
+  def phy({rst, {txvalid, data_out, opmode, xcvr, termsel}, {dp, dn, dd, dd_valid}}, {gap, line, rx, tx}) do
     {_s_prev, _ls_filt, _phase, fe_j, fe_se0, fe_n, fe_hs, linestate} = line
     {rxactive, _pj, _ones, _zr, _bc, _sh, _ew, _blank, _stall, rxvalid, rxerror, rxdata} = rx
     {v_r, _d, state, _bl, cnt, _ph, _last, _ones, _si, _eop, cur_lv, cur_se, tx_oe, _sv, _sp} = tx
@@ -360,7 +356,7 @@ defmodule EHLS.USBHost.SoftLine do
         true -> {cur_lv, bxor(cur_lv, 0xFF)}
       end
 
-    {{txready, rxdata, rxactive, rxvalid, rxerror, linestate, tx_dp, tx_dn, tx_oe, 1 - termsel},
+    {[{txready, rxdata, rxactive, rxvalid, rxerror, linestate, tx_dp, tx_dn, tx_oe, 1 - termsel}],
      {gap1, rx_line({rst, tx_oe, xcvr, termsel, dp, dn, dd, dd_valid}, line),
       rx_decode({rst, tx_oe, hs_rx, fe_j, fe_se0, fe_n, fe_hs}, rx),
       transmitter({rst, txvalid, data_out, xcvr, opmode, allowed}, tx)}}

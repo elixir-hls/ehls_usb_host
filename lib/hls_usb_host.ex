@@ -1,6 +1,6 @@
 defmodule EHLS.USBHost do
   @moduledoc """
-  USB 2.0 high-speed host for elixir-hls / atomvm-tang25k-hls (`EHLS.Blocks`), on a USB3300 ULPI PHY or the soft PHY,
+  USB 2.0 high-speed host for elixir-hls / ehls_tang25k_riscv (`EHLS.Blocks`), on a USB3300 ULPI PHY or the soft PHY,
   written in elixir-hls: the package's circuits on its pads. Each block's module (lib/, beside this one) places its own step on the
   package's wires on the ULPI clock; `EHLS.USBHost.Control` has the CPU's registers and the crossings between the
   clocks. The domain :ulpi is reset by the CPU's ctrl (the PHY's reset) and the SoC's reset, released on the ULPI
@@ -21,7 +21,7 @@ defmodule EHLS.USBHost do
   for both.
 
     * `usb_bulk_in()`: source, the payload of a continuous bulk IN, one byte per word (a device driver, e.g.
-      atomvm-tang25k-rtlsdr, sets up the device and starts the engine). The engine waits while the pipeline is
+      ehls_rtlsdr, sets up the device and starts the engine). The engine waits while the pipeline is
       full, and drops nothing; while it is stopped the bytes are dropped.
 
   The host is there whenever the package is used (the CPU's transfers alone, without a pipeline, too). The C side is
@@ -32,7 +32,7 @@ defmodule EHLS.USBHost do
   Supported for now: what atomvm-fm-radio needs. In a pipeline only bulk IN (no blocks for bulk OUT, interrupt or
   isochronous transfers); from the CPU, control transfers and single transactions.
   """
-  @behaviour EHLS.Blocks
+  use EHLS.Blocks
 
   # signal -> LiteX connector pins (Dock: J4 / J5; the timing-critical ones in one bank, CLK = C11 GCLKT_13)
   @pins %{
@@ -131,19 +131,7 @@ defmodule EHLS.USBHost do
   }
 
   @impl true
-  def soc, do: :litex
-
-  @impl true
   def gateware, do: "usbh"
-
-  @impl true
-  def blocks, do: %{usb_bulk_in: {:source, 0}}
-
-  @impl true
-  def types, do: %{usb_bulk_in: {nil, :u8}}
-
-  @impl true
-  def peripherals, do: []
 
   # The PHY's circuits (its link) are chosen as the circuit modules are compiled: by the build's block options
   # (config :elixir_hls, block_options), as this module is compiled too. The options of `use EHLS` reach the

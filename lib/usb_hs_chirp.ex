@@ -34,12 +34,12 @@ defmodule EHLS.USBHost.HSChirp do
   @k_min 1860
 
   # s = {st, k_run, seg_cnt, phase_j, pairs, arm_d, fires, k_seen, aborted}
-  defhls chirp({rst, arm, linestate, seg_len, min_pairs, tx_ack, tx_done, tx_abort} ::
-                 {u1, u1, u2, u16, u3, u1, u1, u1},
-               {st, k_run, seg_cnt, phase_j, pairs, arm_d, fires, k_seen, aborted} ::
-                 {u2, u16, u16, u1, u3, u1, u8, u1, u1}) ::
-          {{u1, u8, u1, u8, u1, u1, u1},
-           {u2, u16, u16, u1, u3, u1, u8, u1, u1}} do
+  @spec chirp({u1, u1, u2, u16, u3, u1, u1, u1}, {u2, u16, u16, u1, u3, u1, u8, u1, u1}) ::
+          {[{u1, u8, u1, u8, u1, u1, u1}], {u2, u16, u16, u1, u3, u1, u8, u1, u1}}
+  def chirp(
+        {rst, arm, linestate, seg_len, min_pairs, tx_ack, tx_done, tx_abort},
+        {st, k_run, seg_cnt, phase_j, pairs, arm_d, fires, k_seen, aborted}
+      ) do
     seg_end = ((seg_cnt + 1) &&& 0xFFFF) == seg_len
     # pairs saturates at 7; the sum must not wrap (it did in hardware once, and the chirp never ended)
     last_pair = pairs + 1 >= min_pairs and arm == 0
@@ -102,14 +102,16 @@ defmodule EHLS.USBHost.HSChirp do
         end
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the chirp's line of the mux's answers; the line state, the low bits of the last RX CMD
-  defhls line0(w :: u3) :: u1, do: w &&& 1
-  defhls linestate(rxcmd :: u8) :: u2, do: rxcmd &&& 3
+  @spec line0(u3) :: u1
+  def line0(w), do: w &&& 1
+  @spec linestate(u8) :: u2
+  def linestate(rxcmd), do: rxcmd &&& 3
 
   definstance hs_chirp, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)

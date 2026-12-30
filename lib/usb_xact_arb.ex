@@ -22,11 +22,11 @@ defmodule EHLS.USBHost.XactArb do
   # iso = {iso_req, iso_addr, iso_endp, iso_len, iso_split}; bulk = {bulk_req, bulk_addr, bulk_endp}
   # x = {x_busy, x_done, x_rx_we}
   # s = {owner, cpu_pend, k, a, e, d1, n, sp}
-  defhls arb({rst, cpu, iso, bulk, x} ::
-               {u1, {u1, u2, u7, u4, u1, u10, u23}, {u1, u7, u4, u10, u23}, {u1, u7, u4}, {u1, u1, u1}},
-             {owner, cpu_pend, k, a, e, d1, n, sp} :: {u2, u1, u2, u7, u4, u1, u10, u23}) ::
-          {{u1, u2, u7, u4, u1, u10, u23, u1, u1, u1, u1, u1, u1, u1, u1},
-           {u2, u1, u2, u7, u4, u1, u10, u23}} do
+  @spec arb(
+          {u1, {u1, u2, u7, u4, u1, u10, u23}, {u1, u7, u4, u10, u23}, {u1, u7, u4}, {u1, u1, u1}},
+          {u2, u1, u2, u7, u4, u1, u10, u23}
+        ) :: {[{u1, u2, u7, u4, u1, u10, u23, u1, u1, u1, u1, u1, u1, u1, u1}], {u2, u1, u2, u7, u4, u1, u10, u23}}
+  def arb({rst, cpu, iso, bulk, x}, {owner, cpu_pend, k, a, e, d1, n, sp}) do
     {cpu_start, cpu_kind, cpu_addr, cpu_endp, cpu_data1, cpu_len, cpu_split} = cpu
     {iso_req, iso_addr, iso_endp, iso_len, iso_split} = iso
     {bulk_req, bulk_addr, bulk_endp} = bulk
@@ -75,7 +75,7 @@ defmodule EHLS.USBHost.XactArb do
         {if(x_done == 1, do: @none, else: owner2), pend2, k1, a1, e1, d11, n1, sp1}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----

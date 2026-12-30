@@ -23,14 +23,16 @@ defmodule EHLS.USBHost.SOF do
   use EHLS, blocks: [EHLS.USBHost]
 
   # one bit of the CRC5 shift register (x^5 + x^2 + 1)
-  defhls crc_bit(c :: u5, d :: u1) :: u5 do
+  @spec crc_bit(u5, u1) :: u5
+  def crc_bit(c, d) do
     fb = bxor((c >>> 4) &&& 1, d)
     shifted = (c <<< 1) &&& 0x1F
     if fb == 1, do: bxor(shifted, 0x05), else: shifted
   end
 
   # the CRC5 of the 11 frame bits, LSB first, sent bit-reversed and inverted
-  defhls crc5(frame :: u11) :: u5 do
+  @spec crc5(u11) :: u5
+  def crc5(frame) do
     c = crc_bit(0x1F, frame &&& 1)
     c = crc_bit(c, (frame >>> 1) &&& 1)
     c = crc_bit(c, (frame >>> 2) &&& 1)
@@ -51,12 +53,12 @@ defmodule EHLS.USBHost.SOF do
   end
 
   # s = {frame, uframe, sof_pulse, uf_timer, sent, missed, pend, active, idx, en_d}
-  defhls sof({rst, en, frame_load, frame_init, uframe_cyc, tx_ack, tx_done, tx_abort} ::
-               {u1, u1, u1, u11, u16, u1, u1, u1},
-             {frame, uframe, sof_pulse, uf_timer, sent, missed, pend, active, idx, en_d} ::
-               {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}) ::
-          {{u1, u8, u1, u11, u3, u1, u16, u16, u16},
-           {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}} do
+  @spec sof({u1, u1, u1, u11, u16, u1, u1, u1}, {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}) ::
+          {[{u1, u8, u1, u11, u3, u1, u16, u16, u16}], {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}}
+  def sof(
+        {rst, en, frame_load, frame_init, uframe_cyc, tx_ack, tx_done, tx_abort},
+        {frame, uframe, sof_pulse, uf_timer, sent, missed, pend, active, idx, en_d}
+      ) do
     # what goes out now, from the registers
     tx_valid = pend ||| active
 
@@ -111,13 +113,14 @@ defmodule EHLS.USBHost.SOF do
         {frame2, uframe2, pulse2, timer2, sent4, missed2, pend4, active4, idx4, en}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the SOF generator's line of the mux's answers
-  defhls line1(w :: u3) :: u1, do: (w >>> 1) &&& 1
+  @spec line1(u3) :: u1
+  def line1(w), do: (w >>> 1) &&& 1
 
   definstance sof, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)

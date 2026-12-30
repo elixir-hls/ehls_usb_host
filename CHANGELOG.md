@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (2026-12-30)
+
+- **Renamed:** the package `atomvm_tang25k_usb_host` is `ehls_usb_host`. The modules keep their names. Needs elixir_hls 0.4.
+- The functions of circuits are `def` with a `@spec` (elixir-hls has no `defhls` any more).
+- The functions of `transform` give a list, `{[y], next}`, as `Stream.transform/3`'s (elixir-hls 0.4); the circuits are as before.
+
 ## 0.4.0 (2026-12-21)
 
 Needs elixir_hls 0.3.0.

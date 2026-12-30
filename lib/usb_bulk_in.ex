@@ -7,7 +7,7 @@ defmodule EHLS.USBHost.BulkIn do
   the expected toggle commits the packet (its bank goes to the reader, the toggle flips, the other bank takes
   the next packet), DATAx with the other toggle is a repeat (counted in `dups`), NAK is counted and asked
   again after `nak_gap` clocks, anything else is counted in `errs`. Payload bytes arrive on the RX write port
-  into one of two 512-byte banks, a `tuple(u8, 1024)` of the state placed in block RAM (`memory: [:bank]`).
+  into one of two 512-byte banks, a `tuple(u8, 1024)` of the state, which the compiler places in block RAM.
   A new IN is asked for only when the bank to fill is free. The reader sends the committed packets as a byte
   stream (valid/ready), one byte per two clocks: `rq` holds the word read at the reader's address `raddr`
   (`{rbank, ridx}`, a field of the state as a memory read is), as the registered read of the hand-written
@@ -26,12 +26,13 @@ defmodule EHLS.USBHost.BulkIn do
   #      m_ready}
   # s = {raddr, rq, wbank, full, blen0, blen1, inflight, en_d, hold, rbank, ridx, rd_pend, m_valid, m_data,
   #      pkts, naks, errs, dups, toggle, bank}
-  defhls step(i :: {u1, u1, u1, u7, u4, u16, u1, u1, u8, u6, u10, u1, u9, u8, u1},
-              s :: {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1,
-                    tuple(u8, 1024)}) ::
-          {{u1, u1, u8, u32, u32, u16, u16, u1},
-           {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1,
-            tuple(u8, 1024)}} do
+  @spec step(
+          {u1, u1, u1, u7, u4, u16, u1, u1, u8, u6, u10, u1, u9, u8, u1},
+          {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}
+        ) ::
+          {[{u1, u1, u8, u32, u32, u16, u16, u1}],
+           {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}}
+  def step(i, s) do
     {rst, en, init_toggle, _addr, _endp, nak_gap, xgo, xdone, xpid, xflags, xlen, rx_we, rx_waddr, rx_wbyte,
      m_ready} = i
 
@@ -106,19 +107,19 @@ defmodule EHLS.USBHost.BulkIn do
          rbank2, ridx2, rd_pend2, m_valid2, m_data2, pkts2, naks2, errs2, dups2, toggle2, bank2}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
 
   # the engine's byte to the source usb_bulk_in, and when it offers one
-  defhls iq_byte({_xreq, _valid, data, _pkts, _naks, _errs, _dups, _toggle} ::
-                   {u1, u1, u8, u32, u32, u16, u16, u1}) :: u8,
-         do: data
+  @spec iq_byte({u1, u1, u8, u32, u32, u16, u16, u1}) :: u8
+  def iq_byte({_xreq, _valid, data, _pkts, _naks, _errs, _dups, _toggle}),
+    do: data
 
-  defhls iq_valid({_xreq, valid, _data, _pkts, _naks, _errs, _dups, _toggle} ::
-                    {u1, u1, u8, u32, u32, u16, u16, u1}) :: u1,
-         do: valid
+  @spec iq_valid({u1, u1, u8, u32, u32, u16, u16, u1}) :: u1
+  def iq_valid({_xreq, valid, _data, _pkts, _naks, _errs, _dups, _toggle}),
+    do: valid
 
   definstance bulk_in, on: :fpga do
     clock_domain(:ulpi, clock: :ulpi_clk, reset: :ctrl)
@@ -131,7 +132,7 @@ defmodule EHLS.USBHost.BulkIn do
        input(:rx_waddr, clock: :ulpi), input(:rx_wbyte, clock: :ulpi), input(:iq_ready, clock: :ulpi)}
       |> to_clocked(:ulpi)
       |> transform({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Tuple.duplicate(0, 1024)},
-                   &step/2, output: :comb, reset: false, memory: [:bank])
+                   &step/2, output: :comb, reset: false)
 
     offer |> output([:bulk_req, :m_valid, :m_data, :bulk_pkts_u, :bulk_naks_u, :bulk_errs_u, :bulk_dups_u,
                      :bulk_toggle])
