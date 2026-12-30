@@ -26,7 +26,7 @@ end
 The host is built whenever the package is in `blocks:`, also with no pipeline using `usb_bulk_in()`
 (the CPU's control transfers alone).
 
-Supported for now: what the FM radio ([atomvm-fm-radio](https://github.com/elixir-hls/atomvm-fm-radio))
+Supported for now: what the FM radio ([elixir-hls-fm-radio](https://github.com/elixir-hls/elixir-hls-fm-radio))
 needs. In a pipeline that is bulk IN (`usb_bulk_in()`) only: there are no blocks for bulk
 OUT, interrupt or isochronous transfers. From the CPU, control transfers on endpoint 0, enough
 to enumerate and set up a device.
