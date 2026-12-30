@@ -29,7 +29,7 @@ defmodule EHLS.USBHost do
   `usbh_*` (the names and layouts of the C's `CSR_USBH_*`) and the packet buffers in the window `usbh_mem` (TX at 0,
   RX at 0x800).
 
-  Supported for now: what atomvm-fm-radio needs. In a pipeline only bulk IN (no blocks for bulk OUT, interrupt or
+  Supported for now: what elixir-hls-fm-radio needs. In a pipeline only bulk IN (no blocks for bulk OUT, interrupt or
   isochronous transfers); from the CPU, control transfers and single transactions.
   """
   use EHLS.Blocks
