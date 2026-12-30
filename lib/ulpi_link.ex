@@ -253,7 +253,7 @@ defmodule EHLS.USBHost.ULPILink do
           {{u1, u1, u8}, {u8, u1, u1, u1}, {u1, u1, u6, u8}, {u1, u8, u1}, u1},
           {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8}, {u8, u1, u8, u1, u1, u1, u1, u7}}
         ) ::
-          {{u8, u1, u1, u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16},
+          {[{u8, u1, u1, u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16}],
            {{u3, u1, u8, u1, u8, u1, u5, u1}, {u1, u1, u1, u1}, {u1, u1, u6, u8, u8},
             {u8, u1, u8, u1, u1, u1, u1, u7}}}
   def link(
@@ -316,8 +316,8 @@ defmodule EHLS.USBHost.ULPILink do
       rx_pkts ||| wr_nxt2 <<< 7 ||| rx_active <<< 8 ||| nxt_q <<< 9 ||| dir_q <<< 10 |||
         drive_en <<< 11 ||| pend <<< 12 ||| st <<< 13
 
-    {{data_o, data_oe, stp, reg_done, rdata, tx_ack, tx_done, tx_abort, rxcmd, rx_active, rx_data,
-      rx_valid, rx_end, rx_err, dbg}, {t2, pulses, reg2, r2}}
+    {[{data_o, data_oe, stp, reg_done, rdata, tx_ack, tx_done, tx_abort, rxcmd, rx_active, rx_data,
+      rx_valid, rx_end, rx_err, dbg}], {t2, pulses, reg2, r2}}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires; with phy: "ulpi" ----

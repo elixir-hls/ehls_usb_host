@@ -231,7 +231,7 @@ defmodule EHLS.USBHost.UTMILink do
           {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1}, {u4, u4, u1, u1, u1, u1, u5, u1, u8},
            {u9, u9, u9, u9, u9, u9, u9, u9}}
         ) ::
-          {{u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16, u8, u1, u2, u2, u1, u1},
+          {[{u1, u8, u1, u1, u1, u8, u1, u8, u1, u1, u1, u16, u8, u1, u2, u2, u1, u1}],
            {{u8, u8, u8, u8, u4, u3, u1, u8}, {u8, u1, u8, u1, u1, u1, u2, u1}, {u4, u4, u1, u1, u1, u1, u5, u1, u8},
             {u9, u9, u9, u9, u9, u9, u9, u9}}}
   def link(
@@ -266,8 +266,8 @@ defmodule EHLS.USBHost.UTMILink do
     rx2 = receive({rst, hs_quiet, data_in, rxactive, rxvalid, rxerror, linestate}, rx)
     {tx2, mem2} = transmit({rst, tx_ack, tx_data, tx_last, txready}, {tx, mem})
 
-    {{reg_done, reg_rdata, tx_ack, tx_done, 0, rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, dbg,
-      data_out, u_on, opmode, xcvrselect, termselect, phy_reset},
+    {[{reg_done, reg_rdata, tx_ack, tx_done, 0, rxcmd, rx_active, rx_data, rx_valid, rx_end, rx_err, dbg,
+      data_out, u_on, opmode, xcvrselect, termselect, phy_reset}],
      {regs2, rx2, tx2, mem2}}
   end
 

@@ -316,7 +316,7 @@ defmodule EHLS.USBHost.SoftLine do
           {u9, {u2, u2, u6, u8, u8, u4, u1, u2}, {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
            {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}
         ) ::
-          {{u1, u8, u1, u1, u1, u2, u8, u8, u1, u1},
+          {[{u1, u8, u1, u1, u1, u2, u8, u8, u1, u1}],
            {u9, {u2, u2, u6, u8, u8, u4, u1, u2}, {u1, u1, u3, u3, u3, u8, u1, u3, u6, u1, u1, u8},
             {u1, u8, u3, u18, u6, u6, u1, u3, u2, u1, u8, u1, u1, u1, u6}}}
   def phy({rst, {txvalid, data_out, opmode, xcvr, termsel}, {dp, dn, dd, dd_valid}}, {gap, line, rx, tx}) do
@@ -356,7 +356,7 @@ defmodule EHLS.USBHost.SoftLine do
         true -> {cur_lv, bxor(cur_lv, 0xFF)}
       end
 
-    {{txready, rxdata, rxactive, rxvalid, rxerror, linestate, tx_dp, tx_dn, tx_oe, 1 - termsel},
+    {[{txready, rxdata, rxactive, rxvalid, rxerror, linestate, tx_dp, tx_dn, tx_oe, 1 - termsel}],
      {gap1, rx_line({rst, tx_oe, xcvr, termsel, dp, dn, dd, dd_valid}, line),
       rx_decode({rst, tx_oe, hs_rx, fe_j, fe_se0, fe_n, fe_hs}, rx),
       transmitter({rst, txvalid, data_out, xcvr, opmode, allowed}, tx)}}

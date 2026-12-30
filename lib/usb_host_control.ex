@@ -29,38 +29,38 @@ defmodule EHLS.USBHost.Control do
   require EHLS.USBHost
 
   # the number of the CPU's writes of a command register, the new one in the cycle of the write
-  @spec issue(u1, u16) :: {u16, u16}
+  @spec issue(u1, u16) :: {[u16], u16}
   def issue(go, n) do
     n2 = (n + go) &&& 0xFFFF
-    {n2, n2}
+    {[n2], n2}
   end
 
   # xfer_split and xfer_off as they were when xfer_cmd was written (written after it, they are for the next
   # transaction): {split[22:0], off[31:23]}
-  @spec latch_split({u1, u23, u9}, u32) :: {u32, u32}
+  @spec latch_split({u1, u23, u9}, u32) :: {[u32], u32}
   def latch_split({go, split, off}, kept) do
     k2 = if go == 1, do: (off <<< 23) ||| split, else: kept
-    {k2, k2}
+    {[k2], k2}
   end
 
   # in :sys, the last answer from the ULPI clock ({valid, n, result}; valid 0 from that clock's reset), kept through
   # its resets: {n, result}
-  @spec reg_answered(u25, u24) :: {u24, u24}
+  @spec reg_answered(u25, u24) :: {[u24], u24}
   def reg_answered(ans, kept) do
     k2 = if ans >>> 24 == 1, do: ans &&& 0xFFFFFF, else: kept
-    {k2, k2}
+    {[k2], k2}
   end
 
-  @spec xfer_answered(u41, u40) :: {u40, u40}
+  @spec xfer_answered(u41, u40) :: {[u40], u40}
   def xfer_answered(ans, kept) do
     k2 = if ans >>> 40 == 1, do: ans &&& 0xFFFFFFFFFF, else: kept
-    {k2, k2}
+    {[k2], k2}
   end
 
-  @spec reset_answered(u17, u16) :: {u16, u16}
+  @spec reset_answered(u17, u16) :: {[u16], u16}
   def reset_answered(ans, kept) do
     k2 = if ans >>> 16 == 1, do: ans &&& 0xFFFF, else: kept
-    {k2, k2}
+    {[k2], k2}
   end
 
   # a register access of the PHY: a command {cmd, n} runs when n is new and no access is under way (one that comes
@@ -71,7 +71,7 @@ defmodule EHLS.USBHost.Control do
   # changes Function Control in its SE0. Outputs, registered: {reg_req, reg_we, reg_addr, reg_wdata, answer,
   # seq_done}
   @spec reg_engine({{u32, u16}, u1, u8, u1, u6, u8, u1}, {u1, u1, u1, u1, u16, u15, u25}) ::
-          {{u1, u1, u6, u8, u25, u1}, {u1, u1, u1, u1, u16, u15, u25}}
+          {[{u1, u1, u6, u8, u25, u1}], {u1, u1, u1, u1, u16, u15, u25}}
   def reg_engine(
         {{c, n}, done, rdata, seq_req, seq_addr, seq_wdata, resetting},
         {armed, busy, owner, seq_hold, cur, link, answer}
@@ -97,7 +97,7 @@ defmodule EHLS.USBHost.Control do
 
     answer2 = if done == 1 and owner == 0, do: (1 <<< 24) ||| (cur <<< 8) ||| rdata, else: answer
 
-    {{start, link2 >>> 14, (link2 >>> 8) &&& 0x3F, link2 &&& 0xFF, answer2, seq_done},
+    {[{start, link2 >>> 14, (link2 >>> 8) &&& 0x3F, link2 &&& 0xFF, answer2, seq_done}],
      {1, busy2, owner2, seq_hold2, cur2, link2, answer2}}
   end
 
@@ -123,7 +123,7 @@ defmodule EHLS.USBHost.Control do
   # the baseline), kept from its start; answered at the arbiter's cpu_done with {1, n, rx_len, flags, pid}.
   # Outputs, registered: {cpu_start, kind, addr, endp, data1, len, split, off, answer}
   @spec xfer_engine({{u32, u32, u16}, u1, u8, u6, u10}, {u1, u1, u16, u32, u32, u41}) ::
-          {{u1, u2, u7, u4, u1, u10, u23, u9, u41}, {u1, u1, u16, u32, u32, u41}}
+          {[{u1, u2, u7, u4, u1, u10, u23, u9, u41}], {u1, u1, u16, u32, u32, u41}}
   def xfer_engine({{cmd, split, n}, done, pid, flags, rx_len}, {armed, busy, cur, kept, kept_split, answer}) do
     start = if armed == 1 and busy == 0 and n != cur, do: 1, else: 0
     idle = if done == 1, do: 0, else: busy
@@ -136,8 +136,8 @@ defmodule EHLS.USBHost.Control do
         do: (1 <<< 40) ||| (cur <<< 24) ||| (rx_len <<< 14) ||| (flags <<< 8) ||| pid,
         else: answer
 
-    {{start, c &&& 3, (c >>> 8) &&& 0x7F, (c >>> 4) &&& 0xF, (c >>> 2) &&& 1, (c >>> 16) &&& 0x3FF, s &&& 0x7FFFFF,
-      s >>> 23, answer2},
+    {[{start, c &&& 3, (c >>> 8) &&& 0x7F, (c >>> 4) &&& 0xF, (c >>> 2) &&& 1, (c >>> 16) &&& 0x3FF, s &&& 0x7FFFFF,
+      s >>> 23, answer2}],
      {1, busy2, cur2, c, s, answer2}}
   end
 
@@ -171,7 +171,7 @@ defmodule EHLS.USBHost.Control do
   @spec bus_step(
           {{u1, u3, u16}, {u11, u16}, {u1, u16, u32, u16}, u1, u1},
           {u1, u16, u1, u3, u24, u24, u1, u16, u16, u17}
-        ) :: {{u1, u3, u16, u1, u1, u11, u1, u6, u8, u1, u17}, {u1, u16, u1, u3, u24, u24, u1, u16, u16, u17}}
+        ) :: {[{u1, u3, u16, u1, u1, u11, u1, u6, u8, u1, u17}], {u1, u16, u1, u3, u24, u24, u1, u16, u16, u17}}
   def bus_step(
         {{arm, pairs, seg}, {frame, fnum}, {sof_on, sn, c, rn}, seq_done, f_valid},
         {fsynced, flast, sof, phase, timer, tail, armed, sseen, cur, answer}
@@ -206,7 +206,7 @@ defmodule EHLS.USBHost.Control do
     {fsynced2, flast2} = if cpu_load == 1 or hs_done == 1, do: {1, fnum}, else: {fsynced, flast}
     resetting = if begin == 1 or phase2 != 0, do: 1, else: 0
 
-    {{arm ||| seq_arm, pairs, seg, sof2, load, init, seq_req, 0x04, seq_wdata, resetting, answer2},
+    {[{arm ||| seq_arm, pairs, seg, sof2, load, init, seq_req, 0x04, seq_wdata, resetting, answer2}],
      {fsynced2, flast2, sof2, phase2, timer2, tail2, 1, sn, cur2, answer2}}
   end
 
@@ -343,21 +343,21 @@ defmodule EHLS.USBHost.Control do
   # the ULPI clock's cycles, counted from power-on (outside the domain's reset: the count goes on through it)
   # the microframe count: 7500 ULPI clocks (125 us) each, whether SOF runs or not
   # (32 bits: a turn is 6 days, past any pause of the CPU between two looks)
-  @spec uframe_count(u1, {u13, u32}) :: {u32, {u13, u32}}
+  @spec uframe_count(u1, {u13, u32}) :: {[u32], {u13, u32}}
   def uframe_count(_tick, {cyc, n}) do
-    if cyc == 7499, do: {(n + 1) &&& 0xFFFFFFFF, {0, (n + 1) &&& 0xFFFFFFFF}}, else: {n, {cyc + 1, n}}
+    if cyc == 7499, do: {[(n + 1) &&& 0xFFFFFFFF], {0, (n + 1) &&& 0xFFFFFFFF}}, else: {[n], {cyc + 1, n}}
   end
 
-  @spec ulpi_cycles(u1, u32) :: {u32, u32}
+  @spec ulpi_cycles(u1, u32) :: {[u32], u32}
   def ulpi_cycles(_tick, n) do
     n2 = (n + 1) &&& 0xFFFFFFFF
-    {n2, n2}
+    {[n2], n2}
   end
 
   # the ULPI clock's frequency in Hz: at each second's tick, the cycles counted since the last one. The count's
   # snapshots stop while the PHY is in reset (ctrl), so the two ticks after one, and after the SoC's reset, only take
   # the count as where the next second starts (settle), the last frequency kept meanwhile
-  @spec frequency({{u1, u32}, u32, u1}, {u32, u32, u2}) :: {u32, {u32, u32, u2}}
+  @spec frequency({{u1, u32}, u32, u1}, {u32, u32, u2}) :: {[u32], {u32, u32, u2}}
   def frequency({{tick, _second}, cycles, ctrl}, {last, hz, settle}) do
     settle1 = if ctrl == 1, do: 2, else: settle
 
@@ -368,7 +368,7 @@ defmodule EHLS.USBHost.Control do
         {last, hz, settle1}
       end
 
-    {hz2, {last2, hz2, settle2}}
+    {[hz2], {last2, hz2, settle2}}
   end
 
   # ulpi_freq_value: proves the PHY's CLKOUT reaches the pin (0 while it does not)

@@ -35,7 +35,7 @@ defmodule EHLS.USBHost.HSChirp do
 
   # s = {st, k_run, seg_cnt, phase_j, pairs, arm_d, fires, k_seen, aborted}
   @spec chirp({u1, u1, u2, u16, u3, u1, u1, u1}, {u2, u16, u16, u1, u3, u1, u8, u1, u1}) ::
-          {{u1, u8, u1, u8, u1, u1, u1}, {u2, u16, u16, u1, u3, u1, u8, u1, u1}}
+          {[{u1, u8, u1, u8, u1, u1, u1}], {u2, u16, u16, u1, u3, u1, u8, u1, u1}}
   def chirp(
         {rst, arm, linestate, seg_len, min_pairs, tx_ack, tx_done, tx_abort},
         {st, k_run, seg_cnt, phase_j, pairs, arm_d, fires, k_seen, aborted}
@@ -102,7 +102,7 @@ defmodule EHLS.USBHost.HSChirp do
         end
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----

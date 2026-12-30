@@ -30,7 +30,7 @@ defmodule EHLS.USBHost.BulkIn do
           {u1, u1, u1, u7, u4, u16, u1, u1, u8, u6, u10, u1, u9, u8, u1},
           {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}
         ) ::
-          {{u1, u1, u8, u32, u32, u16, u16, u1},
+          {[{u1, u1, u8, u32, u32, u16, u16, u1}],
            {u10, u8, u1, u2, u10, u10, u1, u1, u16, u1, u10, u1, u1, u8, u32, u32, u16, u16, u1, tuple(u8, 1024)}}
   def step(i, s) do
     {rst, en, init_toggle, _addr, _endp, nak_gap, xgo, xdone, xpid, xflags, xlen, rx_we, rx_waddr, rx_wbyte,
@@ -107,7 +107,7 @@ defmodule EHLS.USBHost.BulkIn do
          rbank2, ridx2, rd_pend2, m_valid2, m_data2, pkts2, naks2, errs2, dups2, toggle2, bank2}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----

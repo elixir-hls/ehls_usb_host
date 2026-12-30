@@ -26,7 +26,7 @@ defmodule EHLS.USBHost.TxMux do
     end
   end
 
-  @spec mux({u3, u24, u3, u1, u1, u1}, u2) :: {{u1, u8, u1, u3, u3, u3}, u2}
+  @spec mux({u3, u24, u3, u1, u1, u1}, u2) :: {[{u1, u8, u1, u3, u3, u3}], u2}
   def mux({s_valid, s_data, s_last, tx_ack, tx_done, tx_abort}, owner) do
     pick =
       cond do
@@ -54,7 +54,7 @@ defmodule EHLS.USBHost.TxMux do
         true -> owner
       end
 
-    {{tx_valid, tx_data, tx_last, s_ack, s_done, s_abort}, next}
+    {[{tx_valid, tx_data, tx_last, s_ack, s_done, s_abort}], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----

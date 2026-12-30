@@ -43,7 +43,7 @@ defmodule EHLS.USBHost.SoftFront do
   # ---- squelch and hold ----
   # state {cmp_r, cmp_r2, samples_d, samples_d2, drv_sh, hold, sq_sh}
   @spec squelch({u16, u16, u16, u1}, {u1, u1, u16, u16, u14, u1, u24}) ::
-          {{u16, u1, u1, u1}, {u1, u1, u16, u16, u14, u1, u24}}
+          {[{u16, u1, u1, u1}], {u1, u1, u16, u16, u14, u1, u24}}
   def squelch({samples, cdp, cdn, w_oe}, {cmp_r, cmp_r2, d1, d2, drv_sh, hold, sq_sh}) do
     # squelched: no comparator level in the last two words, or our own transmission
     sq = if (cmp_r == 0 and cmp_r2 == 0) or drv_sh != 0 or w_oe == 1, do: 1, else: 0
@@ -59,7 +59,7 @@ defmodule EHLS.USBHost.SoftFront do
     sq_long = if sq == 1 and sq_sh == 0xFFFFFF, do: 1, else: 0
     cmp = if cdp != 0 or cdn != 0, do: 1, else: 0
 
-    {{samples_m, sq, reacq, sq_long},
+    {[{samples_m, sq, reacq, sq_long}],
      {cmp, cmp_r, samples, d1, (drv_sh <<< 1 ||| w_oe) &&& 0x3FFF,
       if(sq == 0, do: d2 >>> 15, else: hold), (sq_sh <<< 1 ||| sq) &&& 0xFFFFFF}}
   end
@@ -186,7 +186,7 @@ defmodule EHLS.USBHost.SoftFront do
           {{u1, {u3, u3, u3, u3}, u1, u1}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}, {u2, s8, u2},
            {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}
         ) ::
-          {{u5, u4},
+          {[{u5, u4}],
            {{u1, {u3, u3, u3, u3}, u1, u1}, {{u5, u5, u5, u5}, {u6, u6, u6, u6}, u2, u1, u1, u1}, {u2, s8, u2},
             {{u16, u16, u16, u16, u16, u16, u16, u16, u16}, u3, u1, u5, u4}}}
   def cdr(
@@ -197,7 +197,7 @@ defmodule EHLS.USBHost.SoftFront do
     {d0, d1, d2, d3, d4, d5, d6, d7, d8} = delay
     {bits1, nbits1} = pick(d8 <<< 1 ||| prev_tail, posu)
 
-    {{bits, nbits},
+    {[{bits, nbits}],
      {{samples >>> 15, transitions(samples, prev_last), sq, reacq},
       acquire({rst, sq_r, reacq_r, cnt}, acq),
       track({rst, win, best, best_ok, sq_r, cnt}, {dsel, score}),
@@ -207,7 +207,7 @@ defmodule EHLS.USBHost.SoftFront do
 
   # ---- the activity window and the gearbox ----
   # input {rst, samples_m, sq_long, bits, nbits}; output {act, valid, word}; state {act, acc, count, valid, word}
-  @spec gearbox({u1, u16, u1, u5, u4}, {u1, u16, u5, u1, u8}) :: {{u1, u1, u8}, {u1, u16, u5, u1, u8}}
+  @spec gearbox({u1, u16, u1, u5, u4}, {u1, u16, u5, u1, u8}) :: {[{u1, u1, u8}], {u1, u16, u5, u1, u8}}
   def gearbox({rst, samples, sq_long, bits, nbits}, {act, acc, count, valid, word}) do
     act1 =
       cond do
@@ -227,20 +227,20 @@ defmodule EHLS.USBHost.SoftFront do
         true -> {act1, acc_in, count_in, 0, word}
       end
 
-    {{act, valid, word}, next}
+    {[{act, valid, word}], next}
   end
 
   # ---- the FS / LS view ----
   # input {cdp, cdn, samples}; output {se0, dd}; state {low, votes, sum, dd}: SE0 of every 4th sample, its count,
   # six words of counts, their sum; the line's sample 0 delayed to line up with the vote
   @spec se0_filter({u16, u16, u16}, {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}) ::
-          {{u1, u1}, {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}}
+          {[{u1, u1}], {u4, {u3, u3, u3, u3, u3, u3}, u5, u4}}
   def se0_filter({cdp, cdn, samples}, {low, {v0, v1, v2, v3, v4, v5}, sum, dd}) do
     se0 = bxor(cdp ||| cdn, 0xFFFF)
     low1 = (se0 &&& 1) ||| (se0 >>> 3 &&& 2) ||| (se0 >>> 6 &&& 4) ||| (se0 >>> 9 &&& 8)
     count = (low &&& 1) + (low >>> 1 &&& 1) + (low >>> 2 &&& 1) + (low >>> 3)
 
-    {{if(sum >= 12, do: 1, else: 0), dd >>> 3},
+    {[{if(sum >= 12, do: 1, else: 0), dd >>> 3}],
      {low1, {count, v0, v1, v2, v3, v4}, v0 + v1 + v2 + v3 + v4 + v5,
       (dd <<< 1 ||| (samples &&& 1)) &&& 15}}
   end
@@ -267,7 +267,7 @@ defmodule EHLS.USBHost.SoftFront do
   # input {rst, act, gb_valid, gb_word, ph, dd, se0, xcvrselect, termselect}; output {dd, dd_valid, dp, dn} (8 line
   # samples each, UsbPhy's view); state {mem, wp, rp, word, valid, act, dd, se0}
   @spec word_buffer({u1, u1, u1, u8, u1, u1, u1, u2, u1}, {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}) ::
-          {{u8, u1, u8, u8}, {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}}
+          {[{u8, u1, u8, u8}], {{u8, u8, u8, u8}, u3, u3, u8, u1, u1, u1, u1}}
   def word_buffer(
         {rst, act, gb_valid, gb_word, ph, dd, se0, xcvr, termsel},
         {mem, wp, rp, l_word, l_valid, l_act, l_dd, l_se0}
@@ -304,7 +304,7 @@ defmodule EHLS.USBHost.SoftFront do
          if(l_dd == 0 and l_se0 == 0, do: 0xFF, else: 0)}
       end
 
-    {view, {mem1, wp1, rp1, word1, valid1, act1, dd1, se01}}
+    {[view], {mem1, wp1, rp1, word1, valid1, act1, dd1, se01}}
   end
 
   # ---- transmit: the word of clk60 as two nibbles ----
@@ -315,7 +315,7 @@ defmodule EHLS.USBHost.SoftFront do
   # hand-written PHY's w took its clk60 register. What the crossing takes on a clk60 edge is never used: the two
   # dividers may leave reset up to 2.1 ns apart, too much for a hold on that edge.
   @spec serializer({u1, u8, u8, u1}, {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}) ::
-          {{u4, u1, u1, u1}, {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}}
+          {[{u4, u1, u1, u1}], {{u8, u8, u1}, u8, u8, u1, u1, u3, u3, u1, u1}}
   def serializer(
         {ph, x_dp, x_dn, x_oe},
         {{s_dp, s_dn, s_oe}, w_dp, w_dn, w_oe, last_bit, oe_sh, se0_sh, dx_oen, se0_drv}
@@ -335,7 +335,7 @@ defmodule EHLS.USBHost.SoftFront do
     s1 = if ph == 1, do: {x_dp, x_dn, x_oe}, else: {s_dp, s_dn, s_oe}
     {w1, n1, o1} = if ph == 0, do: {s_dp, s_dn, s_oe}, else: {w_dp, w_dn, w_oe}
 
-    {{ser_bits, dx_oen, se0_drv, w_oe},
+    {[{ser_bits, dx_oen, se0_drv, w_oe}],
      {s1, w1, n1, o1, if(w_oe == 1, do: tx_dp >>> 3, else: last_bit), (oe_sh <<< 1 ||| w_oe) &&& 7,
       (se0_sh <<< 1 ||| w_se0) &&& 7, if(drive, do: 0, else: 1), se0_sh >>> 1 &&& 1}}
   end

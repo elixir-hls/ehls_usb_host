@@ -157,7 +157,7 @@ defmodule EHLS.USBHost.Xact do
           {{u3, u2, u7, u4, u1, u10, u23}, {u2, u10, u16, u1}, {u12, u1, u11, u16},
            {u1, u9, u8, u1, u8, u10, u6, u16}}
         ) ::
-          {{u1, u8, u1, u9, u1, u1, u9, u8, u1, u8, u10, u6, u16},
+          {[{u1, u8, u1, u9, u1, u1, u9, u8, u1, u8, u10, u6, u16}],
            {{u3, u2, u7, u4, u1, u10, u23}, {u2, u10, u16, u1}, {u12, u1, u11, u16},
             {u1, u9, u8, u1, u8, u10, u6, u16}}}
   def xact({rst, cmd, sof_en, uf_timer, tx, rx, rbyte}, {t, x, r, o}) do
@@ -373,7 +373,7 @@ defmodule EHLS.USBHost.Xact do
           {{@s_idle, k, a, e, d1, n, sp}, x, r, {0, waddr, wbyte, 1, pid, rx_len, flags, (count + 1) &&& 0xFFFF}}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----

@@ -54,7 +54,7 @@ defmodule EHLS.USBHost.SOF do
 
   # s = {frame, uframe, sof_pulse, uf_timer, sent, missed, pend, active, idx, en_d}
   @spec sof({u1, u1, u1, u11, u16, u1, u1, u1}, {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}) ::
-          {{u1, u8, u1, u11, u3, u1, u16, u16, u16}, {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}}
+          {[{u1, u8, u1, u11, u3, u1, u16, u16, u16}], {u11, u3, u1, u16, u16, u16, u1, u1, u2, u1}}
   def sof(
         {rst, en, frame_load, frame_init, uframe_cyc, tx_ack, tx_done, tx_abort},
         {frame, uframe, sof_pulse, uf_timer, sent, missed, pend, active, idx, en_d}
@@ -113,7 +113,7 @@ defmodule EHLS.USBHost.SOF do
         {frame2, uframe2, pulse2, timer2, sent4, missed2, pend4, active4, idx4, en}
       end
 
-    {out, next}
+    {[out], next}
   end
 
   # ---- the block in the package EHLS.USBHost (lib/hls_usb_host.ex), its ports the package's wires ----
